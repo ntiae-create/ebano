@@ -1,0 +1,38 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "Ébano",
+      "hasCanvas": false,
+      "bodyTextLen": 301,
+      "bodyTextHash": "282486a93826379e3ff7b4f1c2ef8e9a5cf53417f7ac4ac7df21102992a02b10",
+      "bodyTextPrefix": "MESA DE RPG 10 lugares · tempo real ABRA A MESA Ébano Dez assent",
+      "horizontalOverflow": false,
+      "consoleErrors": [
+        "A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:\n\n- A server/client branch `if (typeof window !== 'undefined')`.\n- Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.\n- Date formatting in a user's locale which doesn't match the server.\n- External changing data without sending a snapshot of it along with the HTML.\n- Invalid HTML tag nesting.\n\nIt can also happen if the client has a browser extension installed which messes with the HTML before React loaded.\n\n%s%s https://react.dev/link/hydration-mismatch \n\n  ...\n    <SafeFragment>\n      <SafeFragment fallback={null}>\n        <CatchBoundary getResetKey={function getResetKey} errorComponent={function AppErrorComponent} ...>\n          <SafeFragment fallback={function fallback}>\n            <MatchInnerImpl match={{id:\"//\",ssr:true, ...}}>\n              <Lazy>\n                <Home>\n                  <Landing>\n                    <main className=\"relative m...\">\n                      <div>\n                      <div className=\"mx-auto fl...\">\n                        <header>\n                        <section className=\"max-w-xl p...\">\n                          <p>\n                          <h1>\n                          <p>\n                          <div className=\"mt-10 max-...\">\n                            <label className=\"block\">\n                              <span>\n                              <_c value=\"\" onChange={function onChange} placeholder=\"Como vão t...\" maxLength={24}>\n                                <input\n                                  ref={null}\n                                  className=\"flex h-11 w-full rounded-sm bg-inset px-3 text-sm text-fg shadow-[var(--s...\"\n                                  value=\"\"\n                                  onChange={function onChange}\n                                  placeholder=\"Como vão te chamar\"\n                                  maxLength={24}\n-                                 style={{caret-color:\"transparent\"}}\n                                >\n                            <_c>\n                            <div className=\"flex gap-2\">\n                              <_c value=\"\" onChange={function onChange} placeholder=\"Código da ...\" className=\"uppercase\" ...>\n                                <input\n                                  ref={null}\n                                  className=\"flex h-11 w-full rounded-sm bg-inset px-3 text-sm text-fg shadow-[var(--s...\"\n                                  value=\"\"\n                                  onChange={function onChange}\n                                  placeholder=\"Código da mesa\"\n                                  maxLength={16}\n                                  onKeyDown={function onKeyDown}\n-                                 style={{caret-color:\"transparent\"}}\n                                >\n                              ...\n                        ...\n"
+      ],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "Ébano",
+      "hasCanvas": false,
+      "bodyTextLen": 301,
+      "bodyTextHash": "282486a93826379e3ff7b4f1c2ef8e9a5cf53417f7ac4ac7df21102992a02b10",
+      "bodyTextPrefix": "MESA DE RPG 10 lugares · tempo real ABRA A MESA Ébano Dez assent",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}

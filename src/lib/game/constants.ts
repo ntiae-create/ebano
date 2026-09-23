@@ -1,0 +1,15 @@
+export const SLOT_COUNT = 10;
+export const MAX_PLAYER_LEVEL = 120;
+export const MAX_BOSS_LEVEL = 700;
+export const ATTR_POINTS_PER_LEVEL = 5;
+export const ATTR_POINTS_CREATE = 8;
+export const SKILL_RANK_EVERY = 10;
+export const RACE_EVO_LEVELS = [40, 80] as const;
+export const CLASS_EVO_LEVELS = [50, 90] as const;
+export const MAP_SIZE = 48;
+export const HUNGER_DRAIN_PER_SEC = 100 / (40 * 60);
+export const THIRST_DRAIN_PER_SEC = 100 / (25 * 60);
+export const SAVE_KEY = "ebano:tables";
+export const PEER_KEY = "ebano:peer";
+export const NAME_KEY = "ebano:name";
+export const STATE_VERSION = 1;
