@@ -115,7 +115,8 @@ function draftFromChar(c: GameCharacter): Draft {
 function CaosDoVazio() {
   const [s, setS] = useState<RunState>(() => initialState());
   const [deckOpen, setDeckOpen] = useState(false);
-  const [view, setView] = useState<"home" | "create">("home");
+  const [howToOpen, setHowToOpen] = useState(false);
+  const [view, setView] = useState<"home" | "chars" | "create">("home");
   // Assistente de criação em 2 passos: 1 = Seleção (raça/classe/afinidade),
   // 2 = Configurações (nome + cartas). Voltar preserva o rascunho.
   const [createStep, setCreateStep] = useState<1 | 2>(1);
@@ -195,7 +196,7 @@ function CaosDoVazio() {
       ? chars.map((c) => (c.id === char.id ? char : c))
       : [...chars, char];
     persistChars(next);
-    setView("home");
+    setView("chars");
   };
 
   const deleteChar = (id: string) => {
@@ -270,119 +271,66 @@ function CaosDoVazio() {
     <div className="cdv">
       <div className="cdv-wrap">
         {s.screen === "intro" && view === "home" && (
+          <section className="cdv-login">
+            <div className="cdv-login-art" aria-hidden="true">
+              ⚔️
+            </div>
+            <h1>Caos do Vazio</h1>
+            <p className="cdv-login-tag">
+              Um RPG de cartas no estilo roguelike de baralho.
+            </p>
+            <div className="cdv-login-btns">
+              <button
+                className="cdv-btn cdv-primary cdv-big"
+                onClick={() => setView("chars")}
+              >
+                Jogar
+              </button>
+              <button
+                className="cdv-btn cdv-teal cdv-big"
+                onClick={() => openCreate()}
+              >
+                Criar personagem
+              </button>
+            </div>
+            <button
+              className="cdv-login-help"
+              onClick={() => setHowToOpen(true)}
+            >
+              Como joga?
+            </button>
+          </section>
+        )}
+
+        {s.screen === "intro" && view === "chars" && (
           <section>
-            <div className="cdv-hero">
-              <div className="cdv-hero-art" aria-hidden="true">
-                ⚔️
-              </div>
-              <div className="cdv-overlay">
-                <h1>Caos do Vazio</h1>
-                <p>
-                  Um RPG de cartas em turnos no estilo roguelike de baralho:
-                  monte sua mão, quebre a Tenacidade do inimigo e desperte
-                  sua Ego Skill no momento certo. Jogo separado — pronto para
-                  ser ligado ao Platis depois.
-                </p>
-                <div className="cdv-tagrow">
-                  <span className="cdv-tag">Compra 5 cartas por turno</span>
-                  <span className="cdv-tag">3 PA por turno</span>
-                  <span className="cdv-tag">Ego Skill com EP</span>
-                  <span className="cdv-tag">Quebra de Tenacidade</span>
-                  <span className="cdv-tag">Epifanias</span>
-                  <span className="cdv-tag">Criação de personagem</span>
-                </div>
-              </div>
+            <div className="cdv-backrow">
+              <button
+                className="cdv-btn cdv-small"
+                onClick={() => setView("home")}
+              >
+                ← Voltar
+              </button>
+              <button
+                className="cdv-btn cdv-small"
+                onClick={() => setHowToOpen(true)}
+              >
+                Como joga?
+              </button>
             </div>
 
-            <div className="cdv-grid2">
-              <div className="cdv-panel">
-                <h2>Como joga</h2>
-                <ul>
-                  <li>
-                    <b>Turno:</b> você começa com <b>3 PA</b> e compra até{" "}
-                    <b>5 cartas</b> (mão máxima de 10). Clique numa carta
-                    para jogar — o custo sai dos PA.
-                  </li>
-                  <li>
-                    <b>Tipos de carta:</b> <b>Ataque</b> causa dano e quebra
-                    Tenacidade, <b>Habilidade</b> defende, compra cartas e
-                    gera EP, <b>Aprimoramento</b> te fortalece pela batalha
-                    inteira.
-                  </li>
-                  <li>
-                    <b>Tenacidade:</b> a barra azul do inimigo. Zere ela para
-                    causar <b>QUEBRA</b>: ele perde o turno, sofre +50% de
-                    dano enquanto quebrado e você ganha uma <b>Epifania</b>.
-                  </li>
-                  <li>
-                    <b>Fraqueza:</b> cartas do elemento da fraqueza do
-                    inimigo causam <b>+50% de dano</b> (e de Tenacidade).
-                    Olhe o selo no painel do inimigo.
-                  </li>
-                  <li>
-                    <b>Ego Skill:</b> jogar cartas e sofrer dano enche o{" "}
-                    <b>EP</b>. Com 80 EP, libere a <b>Ruptura do Amanhecer</b>{" "}
-                    — o ultimate do Cavaleiro.
-                  </li>
-                  <li>
-                    <b>Corrida:</b> são 3 batalhas. Vencendo, escolha{" "}
-                    <b>1 carta nova</b> para o baralho e recupere 12 de HP.
-                  </li>
-                  <li>
-                    <b>Personagem criado:</b> baralho com as até <b>7 cartas
-                    que você criou</b>, comprando <b>2 por turno</b> em vez
-                    de 5. A afinidade define o elemento das cartas de ATK.
-                  </li>
-                </ul>
-                <button className="cdv-btn cdv-primary cdv-big" onClick={startClassic}>
-                  Entrar na arena — Cavaleiro do Vazio
-                </button>
-                <button
-                  className="cdv-btn cdv-teal cdv-big"
-                  style={{ marginTop: 8 }}
-                  onClick={() => openCreate()}
-                >
-                  + Criar personagem
-                </button>
-              </div>
-              <div className="cdv-panel">
-                <h2>Seu baralho inicial — 12 cartas</h2>
-                <p>
-                  O Cavaleiro do Vazio, sozinho contra os Ecos do Caos.
-                  Depois de cada vitória, o baralho cresce com a carta que
-                  você escolher.
-                </p>
-                <div className="cdv-decklist">
-                  {Object.keys(deckCounts(STARTER, s)).map((id) => {
-                    const c = CARDS[id];
-                    const n = deckCounts(STARTER, s)[id];
-                    return (
-                      <span className="cdv-chip" key={id}>
-                        {c.name}{" "}
-                        <small>
-                          · {c.cost} PA{n > 1 ? ` · ×${n}` : ""}
-                        </small>
-                      </span>
-                    );
-                  })}
-                </div>
-                <h3 style={{ marginTop: 14 }}>Os inimigos</h3>
-                <ul>
-                  {ENEMIES.map((e) => (
-                    <li key={e.id}>
-                      <b>
-                        {e.emoji} {e.name}
-                        {e.boss ? " (chefe)" : ""}
-                      </b>{" "}
-                      — fraco contra <b>{e.weak}</b>. {e.desc}
-                    </li>
-                  ))}
-                </ul>
-                <p style={{ marginTop: 10 }}>
-                  <b>Ego Skill — Ruptura do Amanhecer:</b> 26 de dano + 20 de
-                  dano de Tenacidade, ignora fraqueza. Custa 80 EP.
-                </p>
-              </div>
+            <div className="cdv-panel" style={{ marginTop: 12 }}>
+              <h2>Jogar</h2>
+              <button className="cdv-btn cdv-primary cdv-big" onClick={startClassic}>
+                Entrar na arena — Cavaleiro do Vazio
+              </button>
+              <button
+                className="cdv-btn cdv-teal cdv-big"
+                style={{ marginTop: 8 }}
+                onClick={() => openCreate()}
+              >
+                + Criar personagem
+              </button>
             </div>
 
             <div className="cdv-panel" style={{ marginTop: 14 }}>
@@ -592,7 +540,7 @@ function CaosDoVazio() {
               >
                 Continuar →
               </button>
-              <button className="cdv-btn" onClick={() => setView("home")}>
+              <button className="cdv-btn" onClick={() => setView("chars")}>
                 Cancelar
               </button>
             </div>
@@ -719,7 +667,7 @@ function CaosDoVazio() {
                 >
                   Salvar personagem
                 </button>
-                <button className="cdv-btn" onClick={() => setView("home")}>
+                <button className="cdv-btn" onClick={() => setView("chars")}>
                   Cancelar
                 </button>
               </div>
@@ -750,6 +698,12 @@ function CaosDoVazio() {
                   onClick={() => setDeckOpen(true)}
                 >
                   Ver baralho ({s.deckAll.length})
+                </button>
+                <button
+                  className="cdv-btn cdv-small"
+                  onClick={() => setHowToOpen(true)}
+                >
+                  Como joga?
                 </button>
                 <button className="cdv-btn cdv-small" onClick={restart}>
                   Recomeçar corrida
@@ -1056,6 +1010,94 @@ function CaosDoVazio() {
               onClick={() => setS(chooseReward(s, null))}
             >
               Pular — só recuperar o HP
+            </button>
+          </div>
+        </div>
+      )}
+
+      {howToOpen && (
+        <div className="cdv-scrim">
+          <div className="cdv-modal cdv-howto">
+            <h2>Como joga</h2>
+            <ul>
+              <li>
+                <b>Turno:</b> você começa com <b>3 PA</b> e compra até{" "}
+                <b>5 cartas</b> (mão máxima de 10). Clique numa carta
+                para jogar — o custo sai dos PA.
+              </li>
+              <li>
+                <b>Tipos de carta:</b> <b>Ataque</b> causa dano e quebra
+                Tenacidade, <b>Habilidade</b> defende, compra cartas e
+                gera EP, <b>Aprimoramento</b> te fortalece pela batalha
+                inteira.
+              </li>
+              <li>
+                <b>Tenacidade:</b> a barra azul do inimigo. Zere ela para
+                causar <b>QUEBRA</b>: ele perde o turno, sofre +50% de
+                dano enquanto quebrado e você ganha uma <b>Epifania</b>.
+              </li>
+              <li>
+                <b>Fraqueza:</b> cartas do elemento da fraqueza do
+                inimigo causam <b>+50% de dano</b> (e de Tenacidade).
+                Olhe o selo no painel do inimigo.
+              </li>
+              <li>
+                <b>Ego Skill:</b> jogar cartas e sofrer dano enche o{" "}
+                <b>EP</b>. Com 80 EP, libere a <b>Ruptura do Amanhecer</b>{" "}
+                — o ultimate do Cavaleiro.
+              </li>
+              <li>
+                <b>Corrida:</b> são 3 batalhas. Vencendo, escolha{" "}
+                <b>1 carta nova</b> para o baralho e recupere 12 de HP.
+              </li>
+              <li>
+                <b>Personagem criado:</b> baralho com as até <b>7 cartas
+                que você criou</b>, comprando <b>2 por turno</b> em vez
+                de 5. A afinidade define o elemento das cartas de ATK.
+              </li>
+            </ul>
+            <h3>Seu baralho inicial — 12 cartas</h3>
+            <p>
+              O Cavaleiro do Vazio, sozinho contra os Ecos do Caos.
+              Depois de cada vitória, o baralho cresce com a carta que
+              você escolher.
+            </p>
+            <div className="cdv-decklist">
+              {Object.keys(deckCounts(STARTER, s)).map((id) => {
+                const c = CARDS[id];
+                const n = deckCounts(STARTER, s)[id];
+                return (
+                  <span className="cdv-chip" key={id}>
+                    {c.name}{" "}
+                    <small>
+                      · {c.cost} PA{n > 1 ? ` · ×${n}` : ""}
+                    </small>
+                  </span>
+                );
+              })}
+            </div>
+            <h3 style={{ marginTop: 14 }}>Os inimigos</h3>
+            <ul>
+              {ENEMIES.map((e) => (
+                <li key={e.id}>
+                  <b>
+                    {e.emoji} {e.name}
+                    {e.boss ? " (chefe)" : ""}
+                  </b>{" "}
+                  — fraco contra <b>{e.weak}</b>. {e.desc}
+                </li>
+              ))}
+            </ul>
+            <p style={{ marginTop: 10 }}>
+              <b>Ego Skill — Ruptura do Amanhecer:</b> 26 de dano + 20 de
+              dano de Tenacidade, ignora fraqueza. Custa 80 EP.
+            </p>
+            <button
+              className="cdv-btn cdv-primary"
+              style={{ marginTop: 14, width: "100%" }}
+              onClick={() => setHowToOpen(false)}
+            >
+              Fechar
             </button>
           </div>
         </div>

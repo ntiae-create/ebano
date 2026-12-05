@@ -113,6 +113,29 @@
 }
 .cdv-chip small { color: var(--cdv-muted); font-weight: 600; }
 
+/* ---------- Tela de entrada (estilo login) ---------- */
+.cdv-login {
+  max-width: 420px; margin: 0 auto; padding: 52px 16px 20px;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+}
+.cdv-login-art {
+  font-size: clamp(72px, 20vw, 110px); line-height: 1;
+  text-shadow: 0 0 50px rgba(255, 122, 60, 0.5);
+}
+.cdv-login h1 { margin: 14px 0 0; font-size: clamp(30px, 7vw, 42px); font-weight: 900; }
+.cdv-login-tag { margin: 8px 0 0; color: var(--cdv-muted); font-size: 15.5px; }
+.cdv-login-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 26px; }
+.cdv-login-help {
+  margin-top: 18px; background: none; border: none; color: var(--cdv-muted);
+  font-size: 13.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
+}
+.cdv-backrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cdv-howto h3 { margin: 14px 0 6px; font-size: 16px; }
+.cdv-howto ul { margin: 6px 0; padding-left: 18px; }
+.cdv-howto li { font-size: 14.5px; color: var(--cdv-muted); margin: 4px 0; }
+.cdv-howto li b, .cdv-howto p b { color: var(--cdv-ink); }
+.cdv-howto p { font-size: 14.5px; color: var(--cdv-muted); }
+
 /* ---------- Battle ---------- */
 .cdv-topbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .cdv-topbar .cdv-stage { font-family: "Cinzel", serif; font-weight: 700; font-size: 17px; }

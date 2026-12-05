@@ -41,7 +41,15 @@ Devorador de Brasas.
 - Telas de vitória/derrota com reinício, registro da batalha e visualização
   do baralho e das pilhas (compra/descarte/exílio).
 
-## Criação de personagem e de skills
+## Entrada e criação de personagem
+
+A primeira tela é limpa, estilo login: só o título, uma frase curta e
+os botões **Jogar** e **Criar personagem**. As regras, o baralho inicial
+e os inimigos não ficam mais na primeira tela — estão no **"Como
+joga"**, aberto por um botão discreto na entrada, na tela de seleção de
+personagem e na batalha. Depois de **Jogar** vem a tela **Meus
+personagens**, com a lista dos salvos e o botão para entrar na arena
+com o Cavaleiro do Vazio (modo clássico).
 
 Na tela inicial dá para **criar personagens** em um assistente de
 **2 passos**, para não amontoar tudo numa tela só. Personagens ficam
