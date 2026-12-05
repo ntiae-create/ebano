@@ -245,6 +245,20 @@
 .cdv footer { margin-top: 22px; text-align: center; color: var(--cdv-muted); font-size: 12.5px; }
 
 /* ---------- Criação de personagem e de cartas ---------- */
+.cdv-steps {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.cdv-step {
+  font-weight: 800; font-size: 14px; padding: 8px 14px; border-radius: 999px;
+  border: 2px solid var(--cdv-line); background: var(--cdv-panel);
+  color: var(--cdv-muted);
+}
+.cdv-step.cdv-active { border-color: var(--cdv-ember); color: var(--cdv-ink); box-shadow: 0 0 0 2px rgba(194, 67, 15, 0.25); }
+.cdv-step.cdv-done { border-color: var(--cdv-teal); color: var(--cdv-teal); }
+.cdv-step-sep { font-weight: 900; color: var(--cdv-muted); }
+.cdv-summary { border-color: var(--cdv-teal); }
+.cdv-summary p { font-size: 14.5px; line-height: 1.6; }
 .cdv-field { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; font-weight: 700; font-size: 13.5px; }
 .cdv-field > span { color: var(--cdv-muted); }
 .cdv-input {

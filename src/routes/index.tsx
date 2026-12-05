@@ -66,9 +66,12 @@ type RunMode = { kind: "classic" } | { kind: "custom"; char: GameCharacter };
 interface Draft {
   id: string;
   name: string;
+  /** "" = ainda não escolhida na Tela 1 (Seleção). */
   raceId: string;
+  /** "" = ainda não escolhida na Tela 1 (Seleção). */
   classId: string;
-  affinityId: AffinityId;
+  /** "" = ainda não escolhida na Tela 1 (Seleção). */
+  affinityId: AffinityId | "";
   cards: CustomCard[];
 }
 
@@ -91,9 +94,9 @@ function emptyDraft(): Draft {
   return {
     id: newCharacterId(),
     name: "",
-    raceId: "humano",
-    classId: "guerreiro",
-    affinityId: "fogo",
+    raceId: "",
+    classId: "",
+    affinityId: "",
     cards: [],
   };
 }
@@ -113,6 +116,9 @@ function CaosDoVazio() {
   const [s, setS] = useState<RunState>(() => initialState());
   const [deckOpen, setDeckOpen] = useState(false);
   const [view, setView] = useState<"home" | "create">("home");
+  // Assistente de criação em 2 passos: 1 = Seleção (raça/classe/afinidade),
+  // 2 = Configurações (nome + cartas). Voltar preserva o rascunho.
+  const [createStep, setCreateStep] = useState<1 | 2>(1);
   const [chars, setChars] = useState<GameCharacter[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [runMode, setRunMode] = useState<RunMode>({ kind: "classic" });
@@ -162,6 +168,7 @@ function CaosDoVazio() {
 
   const openCreate = (char?: GameCharacter) => {
     setDraft(char ? draftFromChar(char) : emptyDraft());
+    setCreateStep(1);
     setRaceFilter("");
     setClassFilter("");
     setNewCardName("");
@@ -172,7 +179,9 @@ function CaosDoVazio() {
 
   const saveDraft = () => {
     const name = draft.name.trim();
-    if (!name || draft.cards.length < 1) return;
+    // A Tela 2 só é alcançável com afinidade escolhida na Tela 1;
+    // o guarda aqui só existe para o TypeScript estreitar o tipo.
+    if (!name || !draft.affinityId || draft.cards.length < 1) return;
     const char: GameCharacter = {
       id: draft.id,
       name,
@@ -219,12 +228,16 @@ function CaosDoVazio() {
   const draftRace = raceById(draft.raceId);
   const draftClass = classById(draft.classId);
   const draftAffinity = affinityById(draft.affinityId);
+  // Na Tela 1 a afinidade ainda pode estar sem escolher; a prévia das
+  // cartas (Tela 2) usa "fogo" como substituto até lá. A Tela 2 só é
+  // alcançável com afinidade escolhida, então o substituto nunca vaza.
+  const draftAffinityId: AffinityId = draft.affinityId || "fogo";
   const draftAsChar: GameCharacter = {
     id: draft.id,
     name: draft.name,
     raceId: draft.raceId,
     classId: draft.classId,
-    affinityId: draft.affinityId,
+    affinityId: draftAffinityId,
     cards: draft.cards,
     createdAt: 0,
   };
@@ -236,7 +249,15 @@ function CaosDoVazio() {
     kind: newCardKind,
     cost: newCardCost,
   };
-  const previewDef = customCardDef(previewCard, draft.affinityId);
+  const previewDef = customCardDef(previewCard, draftAffinityId);
+  // Tela 1 só deixa avançar com raça + classe + afinidade escolhidas.
+  const canContinue =
+    draft.raceId !== "" && draft.classId !== "" && draft.affinityId !== "";
+  const missingSelection = [
+    draft.raceId === "" ? "raça" : "",
+    draft.classId === "" ? "classe" : "",
+    draft.affinityId === "" ? "afinidade" : "",
+  ].filter(Boolean);
 
   const filteredRaces = RACES.filter((r) =>
     r.name.toLowerCase().includes(raceFilter.trim().toLowerCase()),
@@ -444,25 +465,26 @@ function CaosDoVazio() {
 
         {s.screen === "intro" && view === "create" && (
           <section>
-            <div className="cdv-panel">
-              <h2>{chars.some((c) => c.id === draft.id) ? "Editar personagem" : "Criar personagem"}</h2>
-              <p>
-                Escolha raça, classe e afinidade do catálogo do Platis e crie
-                até 7 cartas. O baralho da corrida será só as cartas que você
-                criar — e você compra 2 por turno.
-              </p>
-              <label className="cdv-field">
-                <span>Nome do personagem</span>
-                <input
-                  className="cdv-input"
-                  value={draft.name}
-                  maxLength={30}
-                  placeholder="Ex.: Ayles"
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                />
-              </label>
+            <div className="cdv-steps" aria-label="Passos da criação de personagem">
+              <span className={"cdv-step" + (createStep === 1 ? " cdv-active" : " cdv-done")}>
+                1 · Seleção
+              </span>
+              <span className="cdv-step-sep" aria-hidden="true">→</span>
+              <span className={"cdv-step" + (createStep === 2 ? " cdv-active" : "")}>
+                2 · Configurações
+              </span>
+            </div>
 
-              <h3>Raça — {draftRace ? `${draftRace.name} (${TIER_LABEL[draftRace.tier]})` : ""}</h3>
+            {createStep === 1 && (
+              <>
+            <div className="cdv-panel">
+              <h2>{chars.some((c) => c.id === draft.id) ? "Editar personagem" : "Criar personagem"} — Passo 1 de 2: Seleção</h2>
+              <p>
+                Escolha a raça, a classe e a afinidade do catálogo do Platis.
+                Na próxima tela você dá o nome e cria as cartas.
+              </p>
+
+              <h3>Raça — {draftRace ? `${draftRace.name} (${TIER_LABEL[draftRace.tier]})` : "nenhuma escolhida"}</h3>
               <input
                 className="cdv-input"
                 value={raceFilter}
@@ -491,7 +513,7 @@ function CaosDoVazio() {
                 </p>
               )}
 
-              <h3>Classe — {draftClass ? `${draftClass.name} (atributo: ${draftClass.primary})` : ""}</h3>
+              <h3>Classe — {draftClass ? `${draftClass.name} (atributo: ${draftClass.primary})` : "nenhuma escolhida"}</h3>
               <input
                 className="cdv-input"
                 value={classFilter}
@@ -540,6 +562,67 @@ function CaosDoVazio() {
                   <b>{draftAffinity.name}</b>.
                 </p>
               )}
+            </div>
+
+            {canContinue && draftRace && draftClass && draftAffinity ? (
+              <div className="cdv-panel cdv-summary" style={{ marginTop: 14 }}>
+                <h2>Resumo da seleção</h2>
+                <p>
+                  <b>{draftRace.name}</b> · Passiva: <b>{draftRace.passive}</b> — {draftRace.desc}
+                  <br />
+                  <b>{draftClass.name}</b> · Passiva: <b>{draftClass.passive}</b> — {draftClass.desc}
+                  <br />
+                  <b>{draftAffinity.symbol} {draftAffinity.name}</b> · Efeitos:{" "}
+                  {AFFINITY_EFFECTS[draftAffinity.id].join(" → ")} · Cartas de ATK
+                  usam o elemento <b>{draftAffinity.name}</b>
+                  <br />
+                  HP inicial: <b>{draftHp}</b> · Bônus de classe: <b>{draftBonus}</b>
+                </p>
+              </div>
+            ) : (
+              <p className="cdv-note">
+                Falta escolher: <b>{missingSelection.join(" · ")}</b>.
+              </p>
+            )}
+            <div className="cdv-formrow" style={{ marginTop: 14 }}>
+              <button
+                className="cdv-btn cdv-primary cdv-big"
+                disabled={!canContinue}
+                onClick={() => setCreateStep(2)}
+              >
+                Continuar →
+              </button>
+              <button className="cdv-btn" onClick={() => setView("home")}>
+                Cancelar
+              </button>
+            </div>
+              </>
+            )}
+
+            {createStep === 2 && (
+              <>
+            <div className="cdv-panel">
+              <h2>Passo 2 de 2: Configurações</h2>
+              <p>
+                Dê um nome ao personagem e crie as cartas dele. O baralho da
+                corrida será só as cartas que você criar — e você compra 2
+                por turno.
+              </p>
+              <p className="cdv-note">
+                {draftRace?.name} · {draftClass?.name} ·{" "}
+                {draftAffinity ? `${draftAffinity.symbol} ${draftAffinity.name}` : ""}{" "}
+                — HP {draftHp} · {draftBonus}
+              </p>
+              <label className="cdv-field">
+                <span>Nome do personagem</span>
+                <input
+                  className="cdv-input"
+                  value={draft.name}
+                  maxLength={30}
+                  placeholder="Ex.: Ayles"
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
+              </label>
             </div>
 
             <div className="cdv-panel" style={{ marginTop: 14 }}>
@@ -602,7 +685,7 @@ function CaosDoVazio() {
               </p>
               <div className="cdv-decklist">
                 {draft.cards.map((card) => {
-                  const def = customCardDef(card, draft.affinityId);
+                  const def = customCardDef(card, draftAffinityId);
                   return (
                     <span className="cdv-chip cdv-chipcard" key={card.id}>
                       {card.name}{" "}
@@ -626,6 +709,9 @@ function CaosDoVazio() {
                 )}
               </div>
               <div className="cdv-formrow" style={{ marginTop: 14 }}>
+                <button className="cdv-btn" onClick={() => setCreateStep(1)}>
+                  ← Voltar
+                </button>
                 <button
                   className="cdv-btn cdv-primary cdv-big"
                   disabled={!draft.name.trim() || draft.cards.length < 1}
@@ -645,6 +731,8 @@ function CaosDoVazio() {
                 </p>
               )}
             </div>
+              </>
+            )}
           </section>
         )}
 

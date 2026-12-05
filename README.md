@@ -43,11 +43,22 @@ Devorador de Brasas.
 
 ## Criação de personagem e de skills
 
-Na tela inicial dá para **criar personagens** (nome + raça + classe +
-afinidade) e **criar as cartas** deles. Personagens ficam salvos no
-navegador (localStorage) — dá para criar vários, escolher um para jogar,
-editar e apagar. O modo clássico (Cavaleiro do Vazio, baralho de 12)
-continua existindo.
+Na tela inicial dá para **criar personagens** em um assistente de
+**2 passos**, para não amontoar tudo numa tela só. Personagens ficam
+salvos no navegador (localStorage) — dá para criar vários, escolher um
+para jogar, editar e apagar. O modo clássico (Cavaleiro do Vazio,
+baralho de 12) continua existindo.
+
+- **Passo 1 — Seleção**: só a escolha de raça (25, com busca), classe
+  (43, com busca) e afinidade (8). Mostra a passiva da raça e da classe
+  selecionadas e um resumo do que foi escolhido (HP inicial, bônus de
+  classe, efeitos da afinidade). O botão "Continuar" só habilita com
+  raça + classe + afinidade escolhidas.
+- **Passo 2 — Configurações**: nome do personagem e criação das cartas
+  dele, com prévia do baralho montado. O botão "Voltar" retorna ao
+  Passo 1 **sem perder** as escolhas; "Salvar personagem" exige nome e
+  ao menos 1 carta. Clicar num personagem já salvo vai direto para a
+  batalha, sem passar pelo assistente.
 
 - **Catálogo do Platis**: as 25 raças, 43 classes e 8 afinidades são as de
   `Platis_Raizes` (`src/data/catalog.ts`), com os mesmos nomes, passivas e
@@ -82,6 +93,11 @@ continua existindo.
   aparece na ficha como texto e **não** vira mecânica.
 - Implementar as 25+43 passivas como mecânicas completas está fora de
   escopo: este é um jogo de cartas, não a mesa do Platis.
+- **Trabalho futuro (decidido pelo Jota, não feito aqui)**: os efeitos
+  das cartas criadas passarem a depender da **afinidade + tipo da
+  carta** — hoje cada tipo tem um efeito fixo por custo (ex.: ATK 1 PA
+  sempre 7 de dano / 3 de Tenacidade) e a afinidade só define o
+  elemento das cartas de ATK.
 
 ## Onde está o código
 
