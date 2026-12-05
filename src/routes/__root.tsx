@@ -3,7 +3,7 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "Ébano";
+const APP_NAME = "Caos do Vazio";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -12,7 +12,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: APP_NAME },
       { name: "theme-color", content: "#0c0c0b" },
-      { name: "description", content: "Mesa de RPG em tempo real: dez assentos, um mestre, vinte e dois continentes." },
+      { name: "description", content: "RPG de cartas roguelike no estilo Chaos Zero Nightmare: monte sua mão, quebre a Tenacidade e desperte sua Ego Skill." },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
