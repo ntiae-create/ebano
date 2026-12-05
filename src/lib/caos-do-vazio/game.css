@@ -303,6 +303,8 @@
 .cdv-pick small { color: var(--cdv-muted); font-weight: 700; }
 .cdv-pick span { font-size: 12.5px; color: var(--cdv-muted); line-height: 1.35; }
 .cdv-pick.cdv-picked { border-color: var(--cdv-ember); box-shadow: 0 0 0 2px rgba(194, 67, 15, 0.25); }
+/* Presets (Tela 1): rótulo do grupo de cada tier. */
+.cdv-preset-tier { margin: 14px 0 0; font-size: 14px; }
 .cdv-affgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
 @media (max-width: 640px) { .cdv-affgrid { grid-template-columns: repeat(2, 1fr); } }
 .cdv-kindrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }

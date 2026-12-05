@@ -68,6 +68,16 @@ baralho de 12) continua existindo.
   ao menos 1 carta. Clicar num personagem já salvo vai direto para a
   batalha, sem passar pelo assistente.
 
+- **Presets**: 8 presets de raça+classe, 2 por tier (Rare, Legendary,
+  Extreme, Extra), no topo do Passo 1 — ex.: Pacto Infernal (Demônio +
+  Bruxo, Fogo), Morte Dracônica (Dragonoide + Ceifador, Trevas), Ilusões
+  (Kitsune + Ilusionista, Mágico). Escolher um preset preenche raça,
+  classe, afinidade e as 7 cartas dele; tudo continua editável antes de
+  salvar (trocar raça, classe ou afinidade à mão faz o preset deixar de
+  valer). Personagens vindos de um preset mostram o nome dele no cartão
+  em "Meus personagens". As cartas dos presets usam só os tipos e efeitos
+  que já existem — só nomes e temas mudam; nenhum efeito novo por
+  afinidade/tipo.
 - **Catálogo do Platis**: as 25 raças, 43 classes e 8 afinidades são as de
   `Platis_Raizes` (`src/data/catalog.ts`), com os mesmos nomes, passivas e
   descrições. A lista tem busca para achar raça e classe rápido.
@@ -117,6 +127,8 @@ baralho de 12) continua existindo.
   efeitos de afinidade, elemento por afinidade e bônus de raça/classe.
 - `src/lib/caos-do-vazio/characters.ts` — criação de personagem e de
   cartas, efeitos das cartas criadas e persistência em localStorage.
+- `src/lib/caos-do-vazio/presets.ts` — 8 presets de raça+classe (2 por
+  tier), com baralho preset de 7 cartas cada.
 - `src/lib/caos-do-vazio/game.css` — estilos do jogo (prefixo `.cdv`).
 - `src/routes/__root.tsx` — só o título/descrição do app, agora
   "Caos do Vazio".

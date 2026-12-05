@@ -58,6 +58,13 @@ import {
   useEgo,
   type RunState,
 } from "../lib/caos-do-vazio/engine";
+import {
+  PRESETS,
+  PRESET_TIERS,
+  presetById,
+  presetCards,
+  type Preset,
+} from "../lib/caos-do-vazio/presets";
 
 export const Route = createFileRoute("/")({ component: CaosDoVazio });
 
@@ -73,6 +80,8 @@ interface Draft {
   /** "" = ainda não escolhida na Tela 1 (Seleção). */
   affinityId: AffinityId | "";
   cards: CustomCard[];
+  /** Id do preset aplicado, ou "" (criação manual ou escolha alterada). */
+  presetId: string;
 }
 
 function deckCounts(deckAll: string[], s: RunState): Record<string, number> {
@@ -98,6 +107,7 @@ function emptyDraft(): Draft {
     classId: "",
     affinityId: "",
     cards: [],
+    presetId: "",
   };
 }
 
@@ -109,6 +119,7 @@ function draftFromChar(c: GameCharacter): Draft {
     classId: c.classId,
     affinityId: c.affinityId,
     cards: c.cards.map((card) => ({ ...card })),
+    presetId: c.presetId ?? "",
   };
 }
 
@@ -178,6 +189,20 @@ function CaosDoVazio() {
     setView("create");
   };
 
+  // Escolher um preset preenche raça, classe, afinidade e as 7 cartas
+  // dele — e o jogador ainda pode editar tudo (trocar cartas, mudar
+  // nome) antes de salvar, como na criação manual.
+  const applyPreset = (preset: Preset) => {
+    setDraft({
+      ...draft,
+      raceId: preset.raceId,
+      classId: preset.classId,
+      affinityId: preset.affinityId,
+      cards: presetCards(preset),
+      presetId: preset.id,
+    });
+  };
+
   const saveDraft = () => {
     const name = draft.name.trim();
     // A Tela 2 só é alcançável com afinidade escolhida na Tela 1;
@@ -191,6 +216,7 @@ function CaosDoVazio() {
       affinityId: draft.affinityId,
       cards: draft.cards,
       createdAt: Date.now(),
+      presetId: draft.presetId || undefined,
     };
     const next = chars.some((c) => c.id === char.id)
       ? chars.map((c) => (c.id === char.id ? char : c))
@@ -357,6 +383,11 @@ function CaosDoVazio() {
                             {race?.name ?? "?"} · {cls?.name ?? "?"} ·{" "}
                             {aff ? `${aff.symbol} ${aff.name}` : "?"}
                           </span>
+                          {char.presetId && presetById(char.presetId) && (
+                            <span className="cdv-chip">
+                              Preset: {presetById(char.presetId)?.name}
+                            </span>
+                          )}
                         </div>
                         <p>
                           {characterHpMax(char)} de HP · {bonusText(bonus)}
@@ -432,6 +463,52 @@ function CaosDoVazio() {
                 Na próxima tela você dá o nome e cria as cartas.
               </p>
 
+              <h3>Presets — raça + classe + baralho pronto</h3>
+              <p>
+                Comece de um preset para preencher raça, classe, afinidade e
+                as 7 cartas de uma vez — na próxima tela dá para editar tudo.
+                Ou escolha tudo à mão, logo abaixo.
+              </p>
+              {PRESET_TIERS.map(({ tier, label }) => (
+                <div key={tier}>
+                  <p className="cdv-preset-tier">
+                    <b>{label}</b>
+                  </p>
+                  <div className="cdv-picklist">
+                    {PRESETS.filter((p) => p.tier === tier).map((p) => {
+                      const race = raceById(p.raceId);
+                      const cls = classById(p.classId);
+                      const aff = affinityById(p.affinityId);
+                      return (
+                        <button
+                          key={p.id}
+                          className={
+                            "cdv-pick" +
+                            (draft.presetId === p.id ? " cdv-picked" : "")
+                          }
+                          onClick={() => applyPreset(p)}
+                        >
+                          <b>{p.name}</b>{" "}
+                          <small>
+                            · {race?.name} · {cls?.name} ·{" "}
+                            {aff ? `${aff.symbol} ${aff.name}` : ""}
+                          </small>
+                          <span>{p.desc}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              {draft.presetId && presetById(draft.presetId) && (
+                <p className="cdv-note">
+                  Preset aplicado: <b>{presetById(draft.presetId)?.name}</b>{" "}
+                  — as 7 cartas dele já estão na próxima tela, e você pode
+                  editar tudo. Se trocar raça, classe ou afinidade à mão, o
+                  preset deixa de valer.
+                </p>
+              )}
+
               <h3>Raça — {draftRace ? `${draftRace.name} (${TIER_LABEL[draftRace.tier]})` : "nenhuma escolhida"}</h3>
               <input
                 className="cdv-input"
@@ -444,7 +521,7 @@ function CaosDoVazio() {
                   <button
                     key={r.id}
                     className={"cdv-pick" + (draft.raceId === r.id ? " cdv-picked" : "")}
-                    onClick={() => setDraft({ ...draft, raceId: r.id })}
+                    onClick={() => setDraft({ ...draft, raceId: r.id, presetId: "" })}
                   >
                     <b>{r.name}</b> <small>· {TIER_LABEL[r.tier]}</small>
                     <span>
@@ -473,7 +550,7 @@ function CaosDoVazio() {
                   <button
                     key={c.id}
                     className={"cdv-pick" + (draft.classId === c.id ? " cdv-picked" : "")}
-                    onClick={() => setDraft({ ...draft, classId: c.id })}
+                    onClick={() => setDraft({ ...draft, classId: c.id, presetId: "" })}
                   >
                     <b>{c.name}</b> <small>· {c.primary}</small>
                     <span>
@@ -493,7 +570,7 @@ function CaosDoVazio() {
                   <button
                     key={a.id}
                     className={"cdv-pick" + (draft.affinityId === a.id ? " cdv-picked" : "")}
-                    onClick={() => setDraft({ ...draft, affinityId: a.id })}
+                    onClick={() => setDraft({ ...draft, affinityId: a.id, presetId: "" })}
                   >
                     <b>
                       {a.symbol} {a.name}
@@ -561,6 +638,13 @@ function CaosDoVazio() {
                 {draftAffinity ? `${draftAffinity.symbol} ${draftAffinity.name}` : ""}{" "}
                 — HP {draftHp} · {draftBonus}
               </p>
+              {draft.presetId && presetById(draft.presetId) && (
+                <p className="cdv-note">
+                  Preset: <b>{presetById(draft.presetId)?.name}</b> — as
+                  cartas abaixo já vêm prontas; edite à vontade antes de
+                  salvar.
+                </p>
+              )}
               <label className="cdv-field">
                 <span>Nome do personagem</span>
                 <input

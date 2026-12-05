@@ -45,6 +45,8 @@ export interface GameCharacter {
   affinityId: AffinityId;
   cards: CustomCard[];
   createdAt: number;
+  /** Id do preset que originou o personagem, se veio de um preset. */
+  presetId?: string;
 }
 
 const CHARS_KEY = "cdv-characters-v1";
