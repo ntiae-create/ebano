@@ -35,6 +35,7 @@ import { affinityById, classById, raceById, type ClassBattleBonus } from "./cata
 import {
   characterClassBonus,
   characterHpMax,
+  characterRaceBonus,
   customCardDef,
   customDeckId,
   type GameCharacter,
@@ -61,6 +62,9 @@ export interface EnemyState {
   broken: boolean;
   burn: number;
   burnTurns: number;
+  /** Nome do efeito que está queimando o inimigo (o da afinidade
+   *  da carta que aplicou, ou "Queimadura" no baralho clássico). */
+  burnName: string;
   intent: Intent;
   intentBuff: number;
 }
@@ -95,6 +99,8 @@ export interface RunState {
   customCards: Record<string, CardDef>;
   /** Bônus inicial de batalha da classe do personagem (0 no clássico). */
   startBonus: ClassBattleBonus;
+  /** Bônus inicial de batalha da raça do personagem (0 no clássico). */
+  raceBonus: ClassBattleBonus;
   /** Registro da batalha (texto puro, mais recente primeiro, máx. 6). */
   log: string[];
   over: boolean;
@@ -183,6 +189,7 @@ export function initialState(): RunState {
     heroTitle: "",
     customCards: {},
     startBonus: noBonus(),
+    raceBonus: noBonus(),
     log: [],
     over: false,
     won: false,
@@ -210,6 +217,7 @@ function makeEnemy(def: EnemyDef): EnemyState {
     broken: false,
     burn: 0,
     burnTurns: 0,
+    burnName: "Queimadura",
     intent: { kind: "atk", dmg: def.atkMin },
     intentBuff: 0,
   };
@@ -253,7 +261,7 @@ function startTurn(d: RunState, first: boolean): void {
   d.block = 0;
   if (d.buffs.coracao > 0) gainEp(d, 6 * d.buffs.coracao);
   const drawN =
-    d.drawPerTurn + (first ? d.buffs.fluxo + d.startBonus.draw : 0);
+    d.drawPerTurn + (first ? d.buffs.fluxo + d.startBonus.draw + d.raceBonus.draw : 0);
   drawCards(d, drawN);
   if (d.turn > 1) pushLog(d, `Turno ${d.turn}: você compra cartas e recupera os PA.`);
 }
@@ -285,6 +293,15 @@ function startBattle(d: RunState): void {
     gainEp(d, d.startBonus.ep);
     pushLog(d, `Bônus de classe: +${d.startBonus.ep} de EP.`);
   }
+  // Bônus de raça no início da batalha — mesmo motivo do de classe.
+  d.str += d.raceBonus.str;
+  d.block += d.raceBonus.block;
+  if (d.raceBonus.str > 0) pushLog(d, `Bônus de raça: +${d.raceBonus.str} de Força.`);
+  if (d.raceBonus.block > 0) pushLog(d, `Bônus de raça: +${d.raceBonus.block} de Escudo.`);
+  if (d.raceBonus.ep > 0) {
+    gainEp(d, d.raceBonus.ep);
+    pushLog(d, `Bônus de raça: +${d.raceBonus.ep} de EP.`);
+  }
 }
 
 /** Começa uma corrida nova do zero. */
@@ -309,6 +326,7 @@ export function newCustomRun(char: GameCharacter): RunState | null {
   s.hp = s.hpMax;
   s.drawPerTurn = CUSTOM_DRAW_PER_TURN;
   s.startBonus = characterClassBonus(char);
+  s.raceBonus = characterRaceBonus(char);
   s.customCards = {};
   s.deckAll = char.cards.map((c) => {
     const id = customDeckId(char.id, c);
@@ -431,7 +449,8 @@ export function playCard(s: RunState, idx: number): RunState {
   if (c.burn) {
     enemy.burn = c.burn;
     enemy.burnTurns = 2;
-    pushLog(d, `${c.name} aplica Queimadura ${c.burn} por 2 turnos.`);
+    enemy.burnName = c.burnName ?? "Queimadura";
+    pushLog(d, `${c.name} aplica ${enemy.burnName} ${c.burn} por 2 turnos.`);
   }
   if (c.draw) drawCards(d, c.draw);
 
@@ -451,9 +470,12 @@ export function endTurn(s: RunState): RunState {
 
   if (e.burnTurns > 0 && e.burn > 0) {
     e.hp -= e.burn;
-    pushLog(d, `Queimadura causa ${e.burn} de dano em ${e.name}.`);
+    pushLog(d, `${e.burnName} causa ${e.burn} de dano em ${e.name}.`);
     e.burnTurns -= 1;
-    if (e.burnTurns === 0) e.burn = 0;
+    if (e.burnTurns === 0) {
+      e.burn = 0;
+      e.burnName = "Queimadura";
+    }
     if (checkWin(d)) return d;
   }
 

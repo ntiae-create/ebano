@@ -78,6 +78,24 @@ baralho de 12) continua existindo.
   em "Meus personagens". As cartas dos presets usam só os tipos e efeitos
   que já existem — só nomes e temas mudam; nenhum efeito novo por
   afinidade/tipo.
+- **Preset gerado (classe + raça + afinidade)**: para qualquer
+  combinação raça+classe+afinidade o jogo gera o baralho preset na hora
+  (25×43×8 combinações). Depois de escolher raça, classe e afinidade no
+  Passo 1 aparece o painel **"Preset gerado"** com as 3 linhas do
+  modelo — **Efeito** (da classe: perfil do baralho), **Status** (da
+  raça: bônus de batalha/HP) e **Afinidade** (os 3 efeitos em estágios,
+  o 3º é o **auge**) — e o botão **"Usar este baralho"** preenche as 7
+  cartas geradas, que continuam editáveis na próxima tela. A ficha do
+  personagem (em "Meus personagens" e na batalha) mostra as mesmas 3
+  linhas. Exemplos: Humano + Guerreiro + Fogo gera o perfil Equilíbrio
+  (3 ATK, 1 buff, 1 debuff, 1 heal, 1 defesa), +6 de EP e Queimadura →
+  Combustão → Explosão (auge); Elfo + Clérigo + Luz gera o perfil Cura
+  (2 ATK, 3 heal, 1 buff, 1 defesa), +1 de Força e Clarão →
+  Purificação → Proteção (auge); Dragonoide + Ceifador + Trevas gera o
+  perfil Fúria (5 ATK, 1 buff, 1 heal), +1 de Força e Escuridão →
+  Maldição → Drenagem (auge). As tabelas do modelo (43 classes, 25
+  raças) estão em `src/lib/caos-do-vazio/generator.ts`, cada uma com 1
+  linha de justificativa.
 - **Catálogo do Platis**: as 25 raças, 43 classes e 8 afinidades são as de
   `Platis_Raizes` (`src/data/catalog.ts`), com os mesmos nomes, passivas e
   descrições. A lista tem busca para achar raça e classe rápido.
@@ -85,8 +103,10 @@ baralho de 12) continua existindo.
   escolhe o tipo — **ATK, buff, debuff, heal** (obrigatórios), mais
   **defesa** e **compra** —, o custo em PA (1 ou 2; compra aceita 0) e o
   nome. Os efeitos seguem a tabela do jogo: ATK 1 PA = 7 de dano / 3 de
-  Tenacidade, 2 PA = 13 / 6; buff +2/+4 de Força; debuff Queimadura 3/5
-  por 2 turnos; heal 8/14 de HP; defesa 8/15 de Escudo; compra 1/2 cartas.
+  Tenacidade, 2 PA = 13 / 6; buff +2/+4 de Força; debuff 3/5 por 2
+  turnos, aplicando o **efeito da afinidade** (1 PA = 1º estágio, 2 PA
+  = 2º estágio — ex.: Fogo aplica Queimadura/Combustão, Água aplica
+  Molhado/Frio); heal 8/14 de HP; defesa 8/15 de Escudo; compra 1/2 cartas.
 - **Regra do modo criado**: as 7 cartas formam o baralho do personagem e
   ele **compra 2 cartas por turno** (em vez de 5). PA continua 3 por
   turno, mão máxima 10, e o resto (Tenacidade/Quebra, fraqueza, Epifania,
@@ -100,22 +120,30 @@ baralho de 12) continua existindo.
   personagem. Fogo vira Brasa, físico vira Aço e mágico vira Vazio — essas
   3 afinidades exploram as fraquezas dos inimigos. Água, terra, vento, luz
   e trevas mantêm o nome da afinidade como elemento e não acertam nenhuma
-  fraqueza atual. Os 3 estágios de efeitos de cada afinidade (ex.: Fogo
-  Queimadura → Combustão → Explosão) aparecem na ficha, como texto.
+  fraqueza atual. As cartas de **debuff** aplicam o efeito da afinidade
+  (1 PA = 1º estágio, 2 PA = 2º estágio — ex.: Fogo Queimadura/Combustão,
+  Água Molhado/Frio, Trevas Escuridão/Maldição); o 3º estágio aparece na
+  ficha como **auge**. Os números dos efeitos continuam os dos templates
+  (debuff 3/5 por 2 turnos).
 - **Raça (mecânica parcial)**: o tier dá bônus de HP máximo — Normal +0,
-  Legendary +10, Extreme +14, Extra +10. A passiva da raça aparece na
-  ficha como texto e **não** vira mecânica neste jogo de cartas.
+  Legendary +10, Extreme +14, Extra +10 — e a raça dá um bônus de status
+  no início de cada batalha (ex.: Humano +6 de EP, Anão +6 de Escudo,
+  Vampiro +10 de HP máximo, Semi-besta +1 carta no 1º turno), derivado
+  da passiva dela. A passiva da raça aparece na ficha como texto e **não**
+  vira mecânica neste jogo de cartas.
 - **Classe (mecânica parcial)**: o atributo principal dá um bônus no
   início de cada batalha — ATK/ATK MGC: +1 de Força; DEF: +6 de Escudo;
-  RES/INT: +12 de EP; AGI: +1 carta no 1º turno. A passiva da classe
-  aparece na ficha como texto e **não** vira mecânica.
+  RES/INT: +12 de EP; AGI: +1 carta no 1º turno — e a classe define o
+  **perfil de efeitos** do baralho gerado (ex.: Berserk = Fúria, 5 ATK;
+  Clérigo = Cura, 3 heal). A passiva da classe aparece na ficha como
+  texto e **não** vira mecânica.
 - Implementar as 25+43 passivas como mecânicas completas está fora de
   escopo: este é um jogo de cartas, não a mesa do Platis.
-- **Trabalho futuro (decidido pelo Jota, não feito aqui)**: os efeitos
-  das cartas criadas passarem a depender da **afinidade + tipo da
+- **Trabalho futuro (decidido pelo Jota, não feito aqui)**: os números
+  dos efeitos das cartas passarem a variar por **afinidade + tipo da
   carta** — hoje cada tipo tem um efeito fixo por custo (ex.: ATK 1 PA
-  sempre 7 de dano / 3 de Tenacidade) e a afinidade só define o
-  elemento das cartas de ATK.
+  sempre 7 de dano / 3 de Tenacidade) e só o nome do efeito de debuff
+  muda com a afinidade.
 
 ## Onde está o código
 
@@ -127,6 +155,9 @@ baralho de 12) continua existindo.
   efeitos de afinidade, elemento por afinidade e bônus de raça/classe.
 - `src/lib/caos-do-vazio/characters.ts` — criação de personagem e de
   cartas, efeitos das cartas criadas e persistência em localStorage.
+- `src/lib/caos-do-vazio/generator.ts` — gerador de presets por modelo
+  (classe → perfil de efeitos, raça → status, afinidade → 3 estágios),
+  com as 3 tabelas documentadas.
 - `src/lib/caos-do-vazio/presets.ts` — 8 presets de raça+classe (2 por
   tier), com baralho preset de 7 cartas cada.
 - `src/lib/caos-do-vazio/game.css` — estilos do jogo (prefixo `.cdv`).

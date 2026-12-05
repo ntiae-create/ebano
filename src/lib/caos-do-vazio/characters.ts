@@ -6,7 +6,8 @@
 // o baralho do personagem na corrida (compra de 2 por turno, em vez das 5
 // do modo clássico). Sem carta criada, não dá para entrar na corrida.
 
-import { AFFINITY_ELEM, classBonus, classById, raceById, type AffinityId } from "./catalog";
+import { AFFINITY_EFFECTS, AFFINITY_ELEM, classBonus, classById, raceById, type AffinityId } from "./catalog";
+import { raceStatusBonus } from "./generator";
 import type { CardDef, CardType } from "./data";
 
 export const MAX_CUSTOM_CARDS = 7;
@@ -18,7 +19,7 @@ export type CustomCardKind = "atk" | "buff" | "debuff" | "heal" | "defesa" | "co
 export const CUSTOM_KINDS: { id: CustomCardKind; name: string; desc: string }[] = [
   { id: "atk", name: "ATK", desc: "Ataque com o elemento da afinidade: dano direto e dano de Tenacidade." },
   { id: "buff", name: "Buff", desc: "Aprimoramento: ganha Força pelo resto da batalha." },
-  { id: "debuff", name: "Debuff", desc: "Aplica Queimadura no inimigo por 2 turnos." },
+  { id: "debuff", name: "Debuff", desc: "Aplica o efeito da afinidade no inimigo por 2 turnos (1 PA = 1º estágio, 2 PA = 2º estágio)." },
   { id: "heal", name: "Heal", desc: "Cura o seu HP." },
   { id: "defesa", name: "Defesa", desc: "Ganha Escudo contra o próximo ataque do inimigo." },
   { id: "compra", name: "Compra", desc: "Compra cartas da sua pilha." },
@@ -151,13 +152,19 @@ export function customCardDef(
     }
     case "debuff": {
       const burn = cost >= 2 ? 5 : 3;
+      // O debuff aplica o efeito da afinidade, não uma Queimadura
+      // genérica: 1 PA = 1º estágio, 2 PA = 2º estágio (o 3º estágio
+      // é o auge e aparece só na ficha). Vale para toda carta criada
+      // (manual, preset fixo ou gerada) — a afinidade define o efeito.
+      const effect = AFFINITY_EFFECTS[affinityId][cost >= 2 ? 1 : 0];
       return {
         name: card.name,
         type: "skl",
         cost,
         elem,
-        desc: `Aplica Queimadura ${burn} por 2 turnos.`,
+        desc: `Aplica ${effect} ${burn} por 2 turnos.`,
         burn,
+        burnName: effect,
       };
     }
     case "heal": {
@@ -208,7 +215,7 @@ export function customDeckId(charId: string, card: CustomCard): string {
   return `x_${charId}_${card.id}`;
 }
 
-/** HP máximo do personagem: 72 base + bônus do tier da raça. */
+/** HP máximo do personagem: 72 base + bônus do tier da raça + bônus de HP da raça. */
 export function characterHpMax(char: GameCharacter): number {
   const race = raceById(char.raceId);
   const tierBonus: Record<string, number> = {
@@ -218,11 +225,22 @@ export function characterHpMax(char: GameCharacter): number {
     extreme: 14,
     extra: 10,
   };
-  return 72 + (race ? (tierBonus[race.tier] ?? 0) : 0);
+  return (
+    72 +
+    (race ? (tierBonus[race.tier] ?? 0) : 0) +
+    raceStatusBonus(char.raceId).hp
+  );
 }
 
 /** Bônus inicial de batalha do personagem, pelo atributo da classe. */
 export function characterClassBonus(char: GameCharacter): ReturnType<typeof classBonus> {
   const cls = classById(char.classId);
   return classBonus(cls ? cls.primary : "");
+}
+
+/** Bônus inicial de batalha do personagem, pelo status da raça
+ *  (Força/Escudo/EP/carta — o HP da raça já entra no HP máximo). */
+export function characterRaceBonus(char: GameCharacter): ReturnType<typeof classBonus> {
+  const b = raceStatusBonus(char.raceId);
+  return { str: b.str, block: b.block, ep: b.ep, draw: b.draw };
 }

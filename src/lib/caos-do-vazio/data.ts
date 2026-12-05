@@ -29,6 +29,9 @@ export interface CardDef {
   heal?: number;
   /** Queimadura aplicada por 2 turnos. */
   burn?: number;
+  /** Nome do efeito aplicado com a Queimadura (ex.: o efeito da
+   *  afinidade). O motor mostra este nome no lugar de "Queimadura". */
+  burnName?: string;
   /** PA extra no próximo turno. */
   nextAp?: number;
   /** Sai do combate após o uso (vai para o Exílio). */

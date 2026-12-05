@@ -65,6 +65,13 @@ import {
   presetCards,
   type Preset,
 } from "../lib/caos-do-vazio/presets";
+import {
+  affinityStagesLine,
+  classProfileLine,
+  generatePreset,
+  raceBonusText,
+  type GeneratedPreset,
+} from "../lib/caos-do-vazio/generator";
 
 export const Route = createFileRoute("/")({ component: CaosDoVazio });
 
@@ -201,6 +208,20 @@ function CaosDoVazio() {
       cards: presetCards(preset),
       presetId: preset.id,
     });
+  };
+
+  // Preset gerado pelo modelo (classe + raça + afinidade): preenche as
+  // 7 cartas geradas — e o jogador ainda pode editar tudo antes de
+  // salvar, como nos presets fixos. Fica na Tela 1, não avança sozinho.
+  // Sem raça, classe e afinidade escolhidas, não há o que gerar (null).
+  const generated: GeneratedPreset | null =
+    draft.raceId !== "" && draft.classId !== "" && draft.affinityId !== ""
+      ? generatePreset(draft.raceId, draft.classId, draft.affinityId)
+      : null;
+
+  const applyGenerated = () => {
+    if (!generated) return;
+    setDraft({ ...draft, cards: generated.cards, presetId: "" });
   };
 
   const saveDraft = () => {
@@ -397,6 +418,12 @@ function CaosDoVazio() {
                             de classe: <b>{cls?.passive}</b> (só texto, por
                             enquanto)
                           </small>
+                          <br />
+                          <small>
+                            Efeito: {classProfileLine(char.classId)} · Status:{" "}
+                            {raceBonusText(char.raceId)} · Afinidade:{" "}
+                            {affinityStagesLine(char.affinityId)}
+                          </small>
                         </p>
                         <div className="cdv-decklist">
                           {char.cards.map((card) => {
@@ -588,6 +615,47 @@ function CaosDoVazio() {
                 </p>
               )}
             </div>
+
+            {generated && draftRace && draftClass && draftAffinity && (
+              <div className="cdv-panel cdv-genpanel" style={{ marginTop: 14 }}>
+                <h2>Preset gerado — classe + raça + afinidade</h2>
+                <p>
+                  <b>Efeito ({draftClass.name}):</b> {generated.profileName}{" "}
+                  — {generated.profileDesc}
+                  <br />
+                  <b>Status ({draftRace.name}):</b> {generated.statusLine}
+                  <br />
+                  <b>Afinidade ({draftAffinity.name}):</b>{" "}
+                  {generated.affinityLine}
+                </p>
+                <div className="cdv-decklist">
+                  {generated.cards.map((card) => {
+                    const def = customCardDef(card, draftAffinityId);
+                    return (
+                      <span className="cdv-chip" key={card.id}>
+                        {card.name}{" "}
+                        <small>
+                          · {customKindName(card.kind)} · {card.cost} PA
+                        </small>
+                      </span>
+                    );
+                  })}
+                </div>
+                <div className="cdv-formrow" style={{ marginTop: 12 }}>
+                  <button
+                    className="cdv-btn cdv-teal"
+                    onClick={applyGenerated}
+                  >
+                    Usar este baralho
+                  </button>
+                </div>
+                <p className="cdv-note">
+                  As 7 cartas vão para a próxima tela e podem ser editadas
+                  antes de salvar. Cartas de debuff aplicam o efeito da
+                  afinidade ({generated.affinityLine}).
+                </p>
+              </div>
+            )}
 
             {canContinue && draftRace && draftClass && draftAffinity ? (
               <div className="cdv-panel cdv-summary" style={{ marginTop: 14 }}>
@@ -798,6 +866,14 @@ function CaosDoVazio() {
               </div>
             </div>
 
+            {runMode.kind === "custom" && (
+              <p className="cdv-note">
+                Efeito: {classProfileLine(runMode.char.classId)} · Status:{" "}
+                {raceBonusText(runMode.char.raceId)} · Afinidade:{" "}
+                {affinityStagesLine(runMode.char.affinityId)}
+              </p>
+            )}
+
             <div className={`cdv-enemy cdv-enemy--${s.enemy.art}`}>
               <div className="cdv-enemy-art" aria-hidden="true">
                 {s.enemy.emoji}
@@ -867,7 +943,7 @@ function CaosDoVazio() {
                   )}
                   {s.enemy.burnTurns > 0 && (
                     <span className="cdv-st">
-                      Queimadura {s.enemy.burn} ({s.enemy.burnTurns})
+                      {s.enemy.burnName} {s.enemy.burn} ({s.enemy.burnTurns})
                     </span>
                   )}
                   {s.enemy.intentBuff > 0 && (
@@ -1138,6 +1214,13 @@ function CaosDoVazio() {
                 <b>Personagem criado:</b> baralho com as até <b>7 cartas
                 que você criou</b>, comprando <b>2 por turno</b> em vez
                 de 5. A afinidade define o elemento das cartas de ATK.
+              </li>
+              <li>
+                <b>Preset gerado:</b> na criação, a <b>classe</b> define
+                os efeitos das cartas, a <b>raça</b> dá status e a{" "}
+                <b>afinidade</b> define os efeitos em 3 estágios — o 3º
+                é o <b>auge</b>. Cartas de debuff aplicam o efeito da
+                afinidade (1 PA = 1º estágio, 2 PA = 2º estágio).
               </li>
             </ul>
             <h3>Seu baralho inicial — 12 cartas</h3>
