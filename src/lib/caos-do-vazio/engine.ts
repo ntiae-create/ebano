@@ -11,6 +11,7 @@
 import {
   AP_PER_TURN,
   CARDS,
+  CUSTOM_DRAW_PER_TURN,
   DRAW_PER_TURN,
   EGO_COST,
   EGO_COST_BUFFED,
@@ -30,6 +31,14 @@ import {
   type EpiphanyDef,
   type EpiphanyId,
 } from "./data";
+import { affinityById, classById, raceById, type ClassBattleBonus } from "./catalog";
+import {
+  characterClassBonus,
+  characterHpMax,
+  customCardDef,
+  customDeckId,
+  type GameCharacter,
+} from "./characters";
 
 export type Intent =
   | { kind: "atk"; dmg: number }
@@ -76,6 +85,16 @@ export interface RunState {
   str: number;
   ap: number;
   apBonusNext: number;
+  /** Quantas cartas comprar no começo de cada turno (5 clássico, 2 custom). */
+  drawPerTurn: number;
+  /** Nome do herói da corrida (Cavaleiro do Vazio ou personagem criado). */
+  heroName: string;
+  /** Ficha curta do herói (raça · classe · afinidade) ou "" no clássico. */
+  heroTitle: string;
+  /** Definições das cartas criadas do personagem (id do baralho → carta). */
+  customCards: Record<string, CardDef>;
+  /** Bônus inicial de batalha da classe do personagem (0 no clássico). */
+  startBonus: ClassBattleBonus;
   /** Registro da batalha (texto puro, mais recente primeiro, máx. 6). */
   log: string[];
   over: boolean;
@@ -91,6 +110,15 @@ export interface RunState {
 
 export function typeLabel(t: CardType): string {
   return t === "atk" ? "Ataque" : t === "skl" ? "Habilidade" : "Aprimoramento";
+}
+
+/** Resolve uma carta do baralho: clássica (CARDS) ou criada (customCards). */
+export function resolveCard(s: RunState, id: string): CardDef | undefined {
+  return CARDS[id] ?? s.customCards[id];
+}
+
+function noBonus(): ClassBattleBonus {
+  return { str: 0, block: 0, ep: 0, draw: 0 };
 }
 
 export function egoCost(s: RunState): number {
@@ -150,6 +178,11 @@ export function initialState(): RunState {
     str: 0,
     ap: 0,
     apBonusNext: 0,
+    drawPerTurn: DRAW_PER_TURN,
+    heroName: "Cavaleiro do Vazio",
+    heroTitle: "",
+    customCards: {},
+    startBonus: noBonus(),
     log: [],
     over: false,
     won: false,
@@ -219,7 +252,8 @@ function startTurn(d: RunState, first: boolean): void {
   // O escudo expira no começo do seu turno.
   d.block = 0;
   if (d.buffs.coracao > 0) gainEp(d, 6 * d.buffs.coracao);
-  const drawN = DRAW_PER_TURN + (first && d.buffs.fluxo > 0 ? d.buffs.fluxo : 0);
+  const drawN =
+    d.drawPerTurn + (first ? d.buffs.fluxo + d.startBonus.draw : 0);
   drawCards(d, drawN);
   if (d.turn > 1) pushLog(d, `Turno ${d.turn}: você compra cartas e recupera os PA.`);
 }
@@ -241,6 +275,16 @@ function startBattle(d: RunState): void {
   d.screen = "battle";
   pushLog(d, `Um ${def.name} surge do Caos. Fraqueza: ${def.weak}.`);
   startTurn(d, true);
+  // Bônus de classe no início da batalha — depois de começar o turno,
+  // porque o escudo expira no começo do turno (startTurn zera o block).
+  d.str += d.startBonus.str;
+  d.block += d.startBonus.block;
+  if (d.startBonus.str > 0) pushLog(d, `Bônus de classe: +${d.startBonus.str} de Força.`);
+  if (d.startBonus.block > 0) pushLog(d, `Bônus de classe: +${d.startBonus.block} de Escudo.`);
+  if (d.startBonus.ep > 0) {
+    gainEp(d, d.startBonus.ep);
+    pushLog(d, `Bônus de classe: +${d.startBonus.ep} de EP.`);
+  }
 }
 
 /** Começa uma corrida nova do zero. */
@@ -251,12 +295,36 @@ export function newRun(): RunState {
   return s;
 }
 
+/** Começa uma corrida com um personagem criado: baralho de até 7 cartas
+ *  (as que ele criou) e compra de 2 por turno. Exige ao menos 1 carta. */
+export function newCustomRun(char: GameCharacter): RunState | null {
+  if (char.cards.length < 1) return null;
+  const s = initialState();
+  s.heroName = char.name;
+  const race = raceById(char.raceId);
+  const cls = classById(char.classId);
+  const aff = affinityById(char.affinityId);
+  s.heroTitle = [race?.name, cls?.name, aff?.name].filter(Boolean).join(" · ");
+  s.hpMax = characterHpMax(char);
+  s.hp = s.hpMax;
+  s.drawPerTurn = CUSTOM_DRAW_PER_TURN;
+  s.startBonus = characterClassBonus(char);
+  s.customCards = {};
+  s.deckAll = char.cards.map((c) => {
+    const id = customDeckId(char.id, c);
+    s.customCards[id] = customCardDef(c, char.affinityId);
+    return id;
+  });
+  startBattle(s);
+  return s;
+}
+
 function finishRun(d: RunState, won: boolean): void {
   d.over = true;
   d.won = won;
   d.screen = "end";
   d.endText = won
-    ? `Você venceu as 3 batalhas com ${d.hp} de HP restante e um baralho de ${d.deckAll.length} cartas. O Cavaleiro do Vazio segue de pé — pronto para quando este jogo se juntar ao Platis.`
+    ? `Você venceu as 3 batalhas com ${d.hp} de HP restante e um baralho de ${d.deckAll.length} cartas. ${d.heroName} segue de pé — pronto para quando este jogo se juntar ao Platis.`
     : `Você caiu na batalha ${d.stage + 1} contra ${d.enemy ? d.enemy.name : "o inimigo"}. Ajuste o baralho na próxima corrida: mais Escudo contra golpes pesados, mais Tenacidade para quebrar cedo.`;
 }
 
@@ -305,7 +373,7 @@ function damageEnemy(d: RunState, dmg: number, ten: number, sourceName: string):
 export function playCard(s: RunState, idx: number): RunState {
   if (s.over || !s.enemy) return s;
   const id = s.hand[idx];
-  const c: CardDef | undefined = CARDS[id];
+  const c: CardDef | undefined = resolveCard(s, id);
   if (!c || c.cost > s.ap) return s;
   const d = clone(s);
   const enemy = d.enemy;
@@ -450,7 +518,7 @@ export function chooseReward(s: RunState, id: string | null): RunState {
   const d = clone(s);
   if (id) {
     d.deckAll.push(id);
-    const card = CARDS[id];
+    const card = resolveCard(d, id);
     if (card) pushLog(d, `Nova carta no baralho: ${card.name}.`);
   }
   d.rewardChoices = null;

@@ -3,11 +3,11 @@
 // O ebano era uma mesa de RPG em tempo real; a rota "/" agora abriga o
 // jogo de cartas Caos do Vazio (protótipo do Space rpg-de-cartas, portado
 // para TanStack Start + React). As outras rotas do ebano (/mesa/$code e
-// /api/rtc) não foram tocadas. Estado do jogo só em React (useState),
-// sem auth e sem banco de dados.
+// /api/rtc) não foram tocadas. Estado do jogo só em React (useState) e
+// personagens criados em localStorage, sem auth e sem banco de dados.
 
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "../lib/caos-do-vazio/game.css";
 import {
   CARDS,
@@ -16,13 +16,44 @@ import {
   STARTER,
 } from "../lib/caos-do-vazio/data";
 import {
+  AFFINITIES,
+  AFFINITY_EFFECTS,
+  CLASSES,
+  RACES,
+  TIER_LABEL,
+  affinityById,
+  classById,
+  raceById,
+  type AffinityId,
+  type ClassBattleBonus,
+} from "../lib/caos-do-vazio/catalog";
+import {
+  CUSTOM_KINDS,
+  MAX_CUSTOM_CARDS,
+  characterClassBonus,
+  characterHpMax,
+  customCardDef,
+  customKindName,
+  defaultCardName,
+  loadCharacters,
+  loadSelectedId,
+  newCharacterId,
+  saveCharacters,
+  saveSelectedId,
+  type CustomCard,
+  type CustomCardKind,
+  type GameCharacter,
+} from "../lib/caos-do-vazio/characters";
+import {
   chooseEpiphany,
   chooseReward,
   egoCost,
   endTurn,
   initialState,
+  newCustomRun,
   newRun,
   playCard,
+  resolveCard,
   typeLabel,
   useEgo,
   type RunState,
@@ -30,25 +61,194 @@ import {
 
 export const Route = createFileRoute("/")({ component: CaosDoVazio });
 
-function deckCounts(deckAll: string[]): Record<string, number> {
+type RunMode = { kind: "classic" } | { kind: "custom"; char: GameCharacter };
+
+interface Draft {
+  id: string;
+  name: string;
+  raceId: string;
+  classId: string;
+  affinityId: AffinityId;
+  cards: CustomCard[];
+}
+
+function deckCounts(deckAll: string[], s: RunState): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const id of deckAll) counts[id] = (counts[id] ?? 0) + 1;
   return counts;
 }
 
+function bonusText(b: ClassBattleBonus): string {
+  const parts: string[] = [];
+  if (b.str > 0) parts.push(`+${b.str} de Força no início de cada batalha`);
+  if (b.block > 0) parts.push(`+${b.block} de Escudo no início de cada batalha`);
+  if (b.ep > 0) parts.push(`+${b.ep} de EP no início de cada batalha`);
+  if (b.draw > 0) parts.push(`+${b.draw} carta no 1º turno de cada batalha`);
+  return parts.length > 0 ? parts.join(" · ") : "Sem bônus inicial de batalha";
+}
+
+function emptyDraft(): Draft {
+  return {
+    id: newCharacterId(),
+    name: "",
+    raceId: "humano",
+    classId: "guerreiro",
+    affinityId: "fogo",
+    cards: [],
+  };
+}
+
+function draftFromChar(c: GameCharacter): Draft {
+  return {
+    id: c.id,
+    name: c.name,
+    raceId: c.raceId,
+    classId: c.classId,
+    affinityId: c.affinityId,
+    cards: c.cards.map((card) => ({ ...card })),
+  };
+}
+
 function CaosDoVazio() {
   const [s, setS] = useState<RunState>(() => initialState());
   const [deckOpen, setDeckOpen] = useState(false);
+  const [view, setView] = useState<"home" | "create">("home");
+  const [chars, setChars] = useState<GameCharacter[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [runMode, setRunMode] = useState<RunMode>({ kind: "classic" });
+  const [draft, setDraft] = useState<Draft>(() => emptyDraft());
+  const [raceFilter, setRaceFilter] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+  const [newCardName, setNewCardName] = useState("");
+  const [newCardKind, setNewCardKind] = useState<CustomCardKind>("atk");
+  const [newCardCost, setNewCardCost] = useState(1);
 
-  const start = () => {
+  useEffect(() => {
+    setChars(loadCharacters());
+    setSelectedId(loadSelectedId());
+  }, []);
+
+  const persistChars = (next: GameCharacter[]) => {
+    setChars(next);
+    saveCharacters(next);
+  };
+
+  const startClassic = () => {
+    setRunMode({ kind: "classic" });
     setS(newRun());
     setDeckOpen(false);
   };
 
+  const startCustom = (char: GameCharacter) => {
+    const run = newCustomRun(char);
+    if (!run) return;
+    setRunMode({ kind: "custom", char });
+    setSelectedId(char.id);
+    saveSelectedId(char.id);
+    setS(run);
+    setDeckOpen(false);
+  };
+
+  const restart = () => {
+    if (runMode.kind === "custom") startCustom(runMode.char);
+    else startClassic();
+  };
+
+  const backToMenu = () => {
+    setS(initialState());
+    setView("home");
+    setDeckOpen(false);
+  };
+
+  const openCreate = (char?: GameCharacter) => {
+    setDraft(char ? draftFromChar(char) : emptyDraft());
+    setRaceFilter("");
+    setClassFilter("");
+    setNewCardName("");
+    setNewCardKind("atk");
+    setNewCardCost(1);
+    setView("create");
+  };
+
+  const saveDraft = () => {
+    const name = draft.name.trim();
+    if (!name || draft.cards.length < 1) return;
+    const char: GameCharacter = {
+      id: draft.id,
+      name,
+      raceId: draft.raceId,
+      classId: draft.classId,
+      affinityId: draft.affinityId,
+      cards: draft.cards,
+      createdAt: Date.now(),
+    };
+    const next = chars.some((c) => c.id === char.id)
+      ? chars.map((c) => (c.id === char.id ? char : c))
+      : [...chars, char];
+    persistChars(next);
+    setView("home");
+  };
+
+  const deleteChar = (id: string) => {
+    if (!window.confirm("Apagar este personagem? As cartas criadas vão junto.")) return;
+    persistChars(chars.filter((c) => c.id !== id));
+    if (selectedId === id) {
+      setSelectedId(null);
+      saveSelectedId(null);
+    }
+  };
+
+  const addCardToDraft = () => {
+    if (draft.cards.length >= MAX_CUSTOM_CARDS) return;
+    const n = draft.cards.length + 1;
+    const name = newCardName.trim() || defaultCardName(newCardKind, n);
+    const card: CustomCard = {
+      id: `c${n - 1}_${Date.now().toString(36)}`,
+      name,
+      kind: newCardKind,
+      cost: newCardCost,
+    };
+    setDraft({ ...draft, cards: [...draft.cards, card] });
+    setNewCardName("");
+  };
+
+  const removeCardFromDraft = (id: string) => {
+    setDraft({ ...draft, cards: draft.cards.filter((c) => c.id !== id) });
+  };
+
+  const draftRace = raceById(draft.raceId);
+  const draftClass = classById(draft.classId);
+  const draftAffinity = affinityById(draft.affinityId);
+  const draftAsChar: GameCharacter = {
+    id: draft.id,
+    name: draft.name,
+    raceId: draft.raceId,
+    classId: draft.classId,
+    affinityId: draft.affinityId,
+    cards: draft.cards,
+    createdAt: 0,
+  };
+  const draftHp = characterHpMax(draftAsChar);
+  const draftBonus = bonusText(characterClassBonus(draftAsChar));
+  const previewCard: CustomCard = {
+    id: "preview",
+    name: newCardName.trim() || defaultCardName(newCardKind, draft.cards.length + 1),
+    kind: newCardKind,
+    cost: newCardCost,
+  };
+  const previewDef = customCardDef(previewCard, draft.affinityId);
+
+  const filteredRaces = RACES.filter((r) =>
+    r.name.toLowerCase().includes(raceFilter.trim().toLowerCase()),
+  );
+  const filteredClasses = CLASSES.filter((c) =>
+    `${c.name} ${c.primary} ${c.passive}`.toLowerCase().includes(classFilter.trim().toLowerCase()),
+  );
+
   return (
     <div className="cdv">
       <div className="cdv-wrap">
-        {s.screen === "intro" && (
+        {s.screen === "intro" && view === "home" && (
           <section>
             <div className="cdv-hero">
               <div className="cdv-hero-art" aria-hidden="true">
@@ -68,6 +268,7 @@ function CaosDoVazio() {
                   <span className="cdv-tag">Ego Skill com EP</span>
                   <span className="cdv-tag">Quebra de Tenacidade</span>
                   <span className="cdv-tag">Epifanias</span>
+                  <span className="cdv-tag">Criação de personagem</span>
                 </div>
               </div>
             </div>
@@ -106,9 +307,21 @@ function CaosDoVazio() {
                     <b>Corrida:</b> são 3 batalhas. Vencendo, escolha{" "}
                     <b>1 carta nova</b> para o baralho e recupere 12 de HP.
                   </li>
+                  <li>
+                    <b>Personagem criado:</b> baralho com as até <b>7 cartas
+                    que você criou</b>, comprando <b>2 por turno</b> em vez
+                    de 5. A afinidade define o elemento das cartas de ATK.
+                  </li>
                 </ul>
-                <button className="cdv-btn cdv-primary cdv-big" onClick={start}>
-                  Entrar na arena
+                <button className="cdv-btn cdv-primary cdv-big" onClick={startClassic}>
+                  Entrar na arena — Cavaleiro do Vazio
+                </button>
+                <button
+                  className="cdv-btn cdv-teal cdv-big"
+                  style={{ marginTop: 8 }}
+                  onClick={() => openCreate()}
+                >
+                  + Criar personagem
                 </button>
               </div>
               <div className="cdv-panel">
@@ -119,9 +332,9 @@ function CaosDoVazio() {
                   você escolher.
                 </p>
                 <div className="cdv-decklist">
-                  {Object.keys(deckCounts(STARTER)).map((id) => {
+                  {Object.keys(deckCounts(STARTER, s)).map((id) => {
                     const c = CARDS[id];
-                    const n = deckCounts(STARTER)[id];
+                    const n = deckCounts(STARTER, s)[id];
                     return (
                       <span className="cdv-chip" key={id}>
                         {c.name}{" "}
@@ -150,6 +363,288 @@ function CaosDoVazio() {
                 </p>
               </div>
             </div>
+
+            <div className="cdv-panel" style={{ marginTop: 14 }}>
+              <h2>Meus personagens</h2>
+              {chars.length === 0 ? (
+                <p>
+                  Nenhum personagem criado ainda. Crie um com raça, classe e
+                  afinidade do Platis e monte as cartas dele — até 7, do tipo
+                  que você escolher (ATK, buff, debuff, heal, defesa ou
+                  compra). Personagens ficam salvos neste navegador.
+                </p>
+              ) : (
+                <div className="cdv-charlist">
+                  {chars.map((char) => {
+                    const race = raceById(char.raceId);
+                    const cls = classById(char.classId);
+                    const aff = affinityById(char.affinityId);
+                    const bonus = characterClassBonus(char);
+                    return (
+                      <div className="cdv-char" key={char.id}>
+                        <div className="cdv-char-head">
+                          <b>{char.name}</b>
+                          <span className="cdv-chip">
+                            {race?.name ?? "?"} · {cls?.name ?? "?"} ·{" "}
+                            {aff ? `${aff.symbol} ${aff.name}` : "?"}
+                          </span>
+                        </div>
+                        <p>
+                          {characterHpMax(char)} de HP · {bonusText(bonus)}
+                          <br />
+                          <small>
+                            Passiva de raça: <b>{race?.passive}</b> · Passiva
+                            de classe: <b>{cls?.passive}</b> (só texto, por
+                            enquanto)
+                          </small>
+                        </p>
+                        <div className="cdv-decklist">
+                          {char.cards.map((card) => {
+                            const def = customCardDef(card, char.affinityId);
+                            return (
+                              <span className="cdv-chip" key={card.id}>
+                                {card.name}{" "}
+                                <small>
+                                  · {customKindName(card.kind)} · {card.cost} PA
+                                  {card.kind === "atk" ? ` · ${def.elem}` : ""}
+                                </small>
+                              </span>
+                            );
+                          })}
+                        </div>
+                        <div className="cdv-char-actions">
+                          <button
+                            className="cdv-btn cdv-primary cdv-small"
+                            disabled={char.cards.length < 1}
+                            onClick={() => startCustom(char)}
+                          >
+                            Jogar com {char.name}
+                          </button>
+                          <button
+                            className="cdv-btn cdv-small"
+                            onClick={() => openCreate(char)}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            className="cdv-btn cdv-small"
+                            onClick={() => deleteChar(char.id)}
+                          >
+                            Apagar
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+
+        {s.screen === "intro" && view === "create" && (
+          <section>
+            <div className="cdv-panel">
+              <h2>{chars.some((c) => c.id === draft.id) ? "Editar personagem" : "Criar personagem"}</h2>
+              <p>
+                Escolha raça, classe e afinidade do catálogo do Platis e crie
+                até 7 cartas. O baralho da corrida será só as cartas que você
+                criar — e você compra 2 por turno.
+              </p>
+              <label className="cdv-field">
+                <span>Nome do personagem</span>
+                <input
+                  className="cdv-input"
+                  value={draft.name}
+                  maxLength={30}
+                  placeholder="Ex.: Ayles"
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                />
+              </label>
+
+              <h3>Raça — {draftRace ? `${draftRace.name} (${TIER_LABEL[draftRace.tier]})` : ""}</h3>
+              <input
+                className="cdv-input"
+                value={raceFilter}
+                placeholder="Buscar raça..."
+                onChange={(e) => setRaceFilter(e.target.value)}
+              />
+              <div className="cdv-picklist">
+                {filteredRaces.map((r) => (
+                  <button
+                    key={r.id}
+                    className={"cdv-pick" + (draft.raceId === r.id ? " cdv-picked" : "")}
+                    onClick={() => setDraft({ ...draft, raceId: r.id })}
+                  >
+                    <b>{r.name}</b> <small>· {TIER_LABEL[r.tier]}</small>
+                    <span>
+                      Passiva: {r.passive} — {r.desc}
+                    </span>
+                  </button>
+                ))}
+                {filteredRaces.length === 0 && <p>Nenhuma raça com esse nome.</p>}
+              </div>
+              {draftRace && (
+                <p className="cdv-note">
+                  HP inicial: <b>{draftHp}</b> (72 base + bônus do tier{" "}
+                  {TIER_LABEL[draftRace.tier]}).
+                </p>
+              )}
+
+              <h3>Classe — {draftClass ? `${draftClass.name} (atributo: ${draftClass.primary})` : ""}</h3>
+              <input
+                className="cdv-input"
+                value={classFilter}
+                placeholder="Buscar classe ou atributo (ATK, DEF, INT...)"
+                onChange={(e) => setClassFilter(e.target.value)}
+              />
+              <div className="cdv-picklist">
+                {filteredClasses.map((c) => (
+                  <button
+                    key={c.id}
+                    className={"cdv-pick" + (draft.classId === c.id ? " cdv-picked" : "")}
+                    onClick={() => setDraft({ ...draft, classId: c.id })}
+                  >
+                    <b>{c.name}</b> <small>· {c.primary}</small>
+                    <span>
+                      Passiva: {c.passive} — {c.desc}
+                    </span>
+                  </button>
+                ))}
+                {filteredClasses.length === 0 && <p>Nenhuma classe com esse nome.</p>}
+              </div>
+              {draftClass && (
+                <p className="cdv-note">Bônus de classe: <b>{draftBonus}</b></p>
+              )}
+
+              <h3>Afinidade</h3>
+              <div className="cdv-affgrid">
+                {AFFINITIES.map((a) => (
+                  <button
+                    key={a.id}
+                    className={"cdv-pick" + (draft.affinityId === a.id ? " cdv-picked" : "")}
+                    onClick={() => setDraft({ ...draft, affinityId: a.id })}
+                  >
+                    <b>
+                      {a.symbol} {a.name}
+                    </b>
+                    <span>
+                      Efeitos: {AFFINITY_EFFECTS[a.id].join(" → ")}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {draftAffinity && (
+                <p className="cdv-note">
+                  Cartas de ATK deste personagem usam o elemento{" "}
+                  <b>{draftAffinity.name}</b>.
+                </p>
+              )}
+            </div>
+
+            <div className="cdv-panel" style={{ marginTop: 14 }}>
+              <h2>Cartas do personagem — {draft.cards.length}/7</h2>
+              <p>
+                Escolha o tipo, o custo e o nome de cada carta. Sem ao menos
+                1 carta, não dá para entrar na corrida.
+              </p>
+              <div className="cdv-kindrow">
+                {CUSTOM_KINDS.map((k) => (
+                  <button
+                    key={k.id}
+                    className={"cdv-pick" + (newCardKind === k.id ? " cdv-picked" : "")}
+                    onClick={() => {
+                      setNewCardKind(k.id);
+                      if (k.id === "compra") setNewCardCost(0);
+                      else if (newCardCost === 0) setNewCardCost(1);
+                    }}
+                    title={k.desc}
+                  >
+                    <b>{k.name}</b>
+                    <span>{k.desc}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="cdv-formrow">
+                <label className="cdv-field" style={{ flex: 2 }}>
+                  <span>Nome da carta</span>
+                  <input
+                    className="cdv-input"
+                    value={newCardName}
+                    maxLength={30}
+                    placeholder={defaultCardName(newCardKind, draft.cards.length + 1)}
+                    onChange={(e) => setNewCardName(e.target.value)}
+                  />
+                </label>
+                <label className="cdv-field" style={{ flex: 1 }}>
+                  <span>Custo (PA)</span>
+                  <select
+                    className="cdv-input"
+                    value={newCardCost}
+                    onChange={(e) => setNewCardCost(Number(e.target.value))}
+                  >
+                    {newCardKind === "compra" && <option value={0}>0 PA</option>}
+                    <option value={1}>1 PA</option>
+                    <option value={2}>2 PA</option>
+                  </select>
+                </label>
+                <button
+                  className="cdv-btn cdv-teal"
+                  disabled={draft.cards.length >= MAX_CUSTOM_CARDS}
+                  onClick={addCardToDraft}
+                >
+                  + Adicionar carta
+                </button>
+              </div>
+              <p className="cdv-note">
+                Prévia: <b>{previewDef.name}</b> — {previewDef.desc}{" "}
+                {previewDef.elem !== "—" ? `(Elemento: ${previewDef.elem})` : ""}
+              </p>
+              <div className="cdv-decklist">
+                {draft.cards.map((card) => {
+                  const def = customCardDef(card, draft.affinityId);
+                  return (
+                    <span className="cdv-chip cdv-chipcard" key={card.id}>
+                      {card.name}{" "}
+                      <small>
+                        · {customKindName(card.kind)} · {card.cost} PA — {def.desc}
+                      </small>
+                      <button
+                        className="cdv-x"
+                        aria-label={`Remover ${card.name}`}
+                        onClick={() => removeCardFromDraft(card.id)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+                {draft.cards.length === 0 && (
+                  <p style={{ color: "var(--cdv-muted)" }}>
+                    Nenhuma carta criada ainda.
+                  </p>
+                )}
+              </div>
+              <div className="cdv-formrow" style={{ marginTop: 14 }}>
+                <button
+                  className="cdv-btn cdv-primary cdv-big"
+                  disabled={!draft.name.trim() || draft.cards.length < 1}
+                  onClick={saveDraft}
+                >
+                  Salvar personagem
+                </button>
+                <button className="cdv-btn" onClick={() => setView("home")}>
+                  Cancelar
+                </button>
+              </div>
+              {(!draft.name.trim() || draft.cards.length < 1) && (
+                <p className="cdv-note">
+                  Falta: {!draft.name.trim() ? "nome do personagem" : ""}
+                  {!draft.name.trim() && draft.cards.length < 1 ? " e " : ""}
+                  {draft.cards.length < 1 ? "ao menos 1 carta" : ""}.
+                </p>
+              )}
+            </div>
           </section>
         )}
 
@@ -157,7 +652,8 @@ function CaosDoVazio() {
           <section>
             <div className="cdv-topbar">
               <div className="cdv-stage">
-                Batalha {s.stage + 1} de {ENEMIES.length}
+                {s.heroName}
+                {s.heroTitle ? ` — ${s.heroTitle}` : ""} · Batalha {s.stage + 1} de {ENEMIES.length}
                 {s.enemy.boss ? " — CHEFE" : ""} · Turno {s.turn}
               </div>
               <div className="cdv-actions">
@@ -167,8 +663,11 @@ function CaosDoVazio() {
                 >
                   Ver baralho ({s.deckAll.length})
                 </button>
-                <button className="cdv-btn cdv-small" onClick={start}>
+                <button className="cdv-btn cdv-small" onClick={restart}>
                   Recomeçar corrida
+                </button>
+                <button className="cdv-btn cdv-small" onClick={backToMenu}>
+                  Menu
                 </button>
               </div>
             </div>
@@ -331,7 +830,7 @@ function CaosDoVazio() {
             <div className="cdv-handhead">
               <h2>Sua mão</h2>
               <span>
-                {s.hand.length} carta(s) na mão · mão máxima 10
+                {s.hand.length} carta(s) na mão · compra {s.drawPerTurn} por turno · mão máxima 10
               </span>
             </div>
             <div className="cdv-hand">
@@ -341,7 +840,8 @@ function CaosDoVazio() {
                 </p>
               )}
               {s.hand.map((id, idx) => {
-                const c = CARDS[id];
+                const c = resolveCard(s, id);
+                if (!c) return null;
                 return (
                   <button
                     key={`${id}-${idx}`}
@@ -387,9 +887,16 @@ function CaosDoVazio() {
               <button
                 className="cdv-btn cdv-primary cdv-big"
                 style={{ maxWidth: 340, margin: "12px auto 0" }}
-                onClick={start}
+                onClick={restart}
               >
                 Jogar outra corrida
+              </button>
+              <button
+                className="cdv-btn cdv-big"
+                style={{ maxWidth: 340, margin: "8px auto 0" }}
+                onClick={backToMenu}
+              >
+                Voltar ao menu
               </button>
             </div>
           </section>
@@ -435,7 +942,8 @@ function CaosDoVazio() {
             </p>
             <div className="cdv-choices">
               {s.rewardChoices.map((id) => {
-                const c = CARDS[id];
+                const c = resolveCard(s, id);
+                if (!c) return null;
                 return (
                   <button
                     key={id}
@@ -474,9 +982,10 @@ function CaosDoVazio() {
               descarte).
             </p>
             <div className="cdv-decklist">
-              {Object.keys(deckCounts(s.deckAll)).map((id) => {
-                const c = CARDS[id];
-                const n = deckCounts(s.deckAll)[id];
+              {Object.keys(deckCounts(s.deckAll, s)).map((id) => {
+                const c = resolveCard(s, id);
+                const n = deckCounts(s.deckAll, s)[id];
+                if (!c) return null;
                 return (
                   <span className="cdv-chip" key={id}>
                     {c.name}{" "}

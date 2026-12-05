@@ -41,12 +41,58 @@ Devorador de Brasas.
 - Telas de vitória/derrota com reinício, registro da batalha e visualização
   do baralho e das pilhas (compra/descarte/exílio).
 
+## Criação de personagem e de skills
+
+Na tela inicial dá para **criar personagens** (nome + raça + classe +
+afinidade) e **criar as cartas** deles. Personagens ficam salvos no
+navegador (localStorage) — dá para criar vários, escolher um para jogar,
+editar e apagar. O modo clássico (Cavaleiro do Vazio, baralho de 12)
+continua existindo.
+
+- **Catálogo do Platis**: as 25 raças, 43 classes e 8 afinidades são as de
+  `Platis_Raizes` (`src/data/catalog.ts`), com os mesmos nomes, passivas e
+  descrições. A lista tem busca para achar raça e classe rápido.
+- **Cartas criadas**: até **7 por personagem**. Para cada carta o jogador
+  escolhe o tipo — **ATK, buff, debuff, heal** (obrigatórios), mais
+  **defesa** e **compra** —, o custo em PA (1 ou 2; compra aceita 0) e o
+  nome. Os efeitos seguem a tabela do jogo: ATK 1 PA = 7 de dano / 3 de
+  Tenacidade, 2 PA = 13 / 6; buff +2/+4 de Força; debuff Queimadura 3/5
+  por 2 turnos; heal 8/14 de HP; defesa 8/15 de Escudo; compra 1/2 cartas.
+- **Regra do modo criado**: as 7 cartas formam o baralho do personagem e
+  ele **compra 2 cartas por turno** (em vez de 5). PA continua 3 por
+  turno, mão máxima 10, e o resto (Tenacidade/Quebra, fraqueza, Epifania,
+  Ego Skill, recompensa de 1 carta por vitória) continua igual. Com menos
+  de 7 cartas, o baralho é só as criadas; sem nenhuma carta, não dá para
+  entrar na corrida.
+
+### O que é mecânica e o que é só texto
+
+- **Afinidade (mecânica)**: define o elemento das cartas de ATK do
+  personagem. Fogo vira Brasa, físico vira Aço e mágico vira Vazio — essas
+  3 afinidades exploram as fraquezas dos inimigos. Água, terra, vento, luz
+  e trevas mantêm o nome da afinidade como elemento e não acertam nenhuma
+  fraqueza atual. Os 3 estágios de efeitos de cada afinidade (ex.: Fogo
+  Queimadura → Combustão → Explosão) aparecem na ficha, como texto.
+- **Raça (mecânica parcial)**: o tier dá bônus de HP máximo — Normal +0,
+  Legendary +10, Extreme +14, Extra +10. A passiva da raça aparece na
+  ficha como texto e **não** vira mecânica neste jogo de cartas.
+- **Classe (mecânica parcial)**: o atributo principal dá um bônus no
+  início de cada batalha — ATK/ATK MGC: +1 de Força; DEF: +6 de Escudo;
+  RES/INT: +12 de EP; AGI: +1 carta no 1º turno. A passiva da classe
+  aparece na ficha como texto e **não** vira mecânica.
+- Implementar as 25+43 passivas como mecânicas completas está fora de
+  escopo: este é um jogo de cartas, não a mesa do Platis.
+
 ## Onde está o código
 
 - `src/routes/index.tsx` — rota inicial, interface do jogo em React.
 - `src/lib/caos-do-vazio/data.ts` — cartas, inimigos, epifanias e constantes.
 - `src/lib/caos-do-vazio/engine.ts` — motor do jogo (estado puro, sem
   React): turnos, Tenacidade/Quebra, fraqueza, Epifania, Ego, recompensa.
+- `src/lib/caos-do-vazio/catalog.ts` — 25 raças, 43 classes, 8 afinidades,
+  efeitos de afinidade, elemento por afinidade e bônus de raça/classe.
+- `src/lib/caos-do-vazio/characters.ts` — criação de personagem e de
+  cartas, efeitos das cartas criadas e persistência em localStorage.
 - `src/lib/caos-do-vazio/game.css` — estilos do jogo (prefixo `.cdv`).
 - `src/routes/__root.tsx` — só o título/descrição do app, agora
   "Caos do Vazio".

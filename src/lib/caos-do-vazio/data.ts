@@ -196,5 +196,7 @@ export const EGO_EP_MAX = 100;
 export const PLAYER_HP_MAX = 72;
 export const AP_PER_TURN = 3;
 export const DRAW_PER_TURN = 5;
+/** Compra por turno de um personagem criado (baralho de até 7 cartas). */
+export const CUSTOM_DRAW_PER_TURN = 2;
 export const HAND_MAX = 10;
 export const REWARD_HEAL = 12;
