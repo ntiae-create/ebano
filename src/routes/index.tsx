@@ -47,9 +47,14 @@ import {
 import {
   chooseEpiphany,
   chooseReward,
+  egoBlockReason,
   egoCost,
+  cardBlockReason,
   endTurn,
+  extraMove,
+  heroDistance,
   initialState,
+  moveHero,
   newCustomRun,
   newRun,
   playCard,
@@ -58,6 +63,19 @@ import {
   useEgo,
   type RunState,
 } from "../lib/caos-do-vazio/engine";
+import {
+  ARENAS,
+  ARENA_COLS,
+  ARENA_ROWS,
+  ATK_RANGE,
+  DEBUFF_RANGE,
+  EGO_RANGE,
+  ENEMY_ATK_RANGE,
+  FREE_MOVE,
+  arenaById,
+  cardRange,
+  reachableCells,
+} from "../lib/caos-do-vazio/arena";
 import {
   PRESETS,
   PRESET_TIERS,
@@ -144,6 +162,9 @@ function CaosDoVazio() {
   const [draft, setDraft] = useState<Draft>(() => emptyDraft());
   const [raceFilter, setRaceFilter] = useState("");
   const [classFilter, setClassFilter] = useState("");
+  // Arena escolhida para a corrida (lista do Platis, vale para o modo
+  // clássico e para os personagens criados).
+  const [arenaId, setArenaId] = useState("basic");
   const [newCardName, setNewCardName] = useState("");
   const [newCardKind, setNewCardKind] = useState<CustomCardKind>("atk");
   const [newCardCost, setNewCardCost] = useState(1);
@@ -160,12 +181,12 @@ function CaosDoVazio() {
 
   const startClassic = () => {
     setRunMode({ kind: "classic" });
-    setS(newRun());
+    setS(newRun(arenaId));
     setDeckOpen(false);
   };
 
   const startCustom = (char: GameCharacter) => {
-    const run = newCustomRun(char);
+    const run = newCustomRun(char, arenaId);
     if (!run) return;
     setRunMode({ kind: "custom", char });
     setSelectedId(char.id);
@@ -218,6 +239,16 @@ function CaosDoVazio() {
     draft.raceId !== "" && draft.classId !== "" && draft.affinityId !== ""
       ? generatePreset(draft.raceId, draft.classId, draft.affinityId)
       : null;
+
+  // Casas que o herói alcança com o movimento grátis que ainda resta
+  // neste turno (só existe na batalha).
+  const reachSet = new Set(
+    s.screen === "battle" && s.enemy
+      ? reachableCells(s.heroPos, s.moveLeft, s.enemyPos).map(
+          (p) => `${p.x},${p.y}`,
+        )
+      : [],
+  );
 
   const applyGenerated = () => {
     if (!generated) return;
@@ -368,6 +399,25 @@ function CaosDoVazio() {
 
             <div className="cdv-panel" style={{ marginTop: 12 }}>
               <h2>Jogar</h2>
+              <label className="cdv-field">
+                <span>Arena da corrida — igual à do Platis (grid 16×12)</span>
+                <select
+                  className="cdv-input"
+                  value={arenaId}
+                  onChange={(e) => setArenaId(e.target.value)}
+                >
+                  {ARENAS.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.emoji} {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="cdv-note">
+                Na batalha você se move no grid e o alcance das cartas conta:
+                ATK alcança {ATK_RANGE} casas, debuff {DEBUFF_RANGE} e a Ego
+                Skill {EGO_RANGE}.
+              </p>
               <button className="cdv-btn cdv-primary cdv-big" onClick={startClassic}>
                 Entrar na arena — Cavaleiro do Vazio
               </button>
@@ -955,6 +1005,73 @@ function CaosDoVazio() {
               </div>
             </div>
 
+            {/* Arena do Platis: grid 16×12 com movimento e alcance. */}
+            <div className="cdv-arena">
+              <div className="cdv-arena-head">
+                <b>
+                  {arenaById(s.arenaId).emoji} {arenaById(s.arenaId).name} ·
+                  16 × 12
+                </b>
+                <span>
+                  Distância: <b>{heroDistance(s)} casas</b> · ATK{" "}
+                  {ATK_RANGE} · Debuff {DEBUFF_RANGE} · Ego {EGO_RANGE} ·
+                  Inimigo ataca a {ENEMY_ATK_RANGE}
+                </span>
+              </div>
+              <div
+                className="cdv-grid"
+                style={{ background: arenaById(s.arenaId).bg }}
+                role="grid"
+                aria-label="Arena 16 por 12"
+              >
+                {Array.from({ length: ARENA_ROWS }, (_, y) =>
+                  Array.from({ length: ARENA_COLS }, (_, x) => {
+                    const isHero = s.heroPos.x === x && s.heroPos.y === y;
+                    const isEnemy =
+                      s.enemyPos.x === x && s.enemyPos.y === y;
+                    const reach = reachSet.has(`${x},${y}`);
+                    return (
+                      <button
+                        key={`${x}-${y}`}
+                        className={
+                          "cdv-cell" +
+                          (isHero ? " cdv-hero-cell" : "") +
+                          (isEnemy ? " cdv-enemy-cell" : "") +
+                          (reach ? " cdv-reach" : "")
+                        }
+                        disabled={!reach}
+                        aria-label={
+                          isHero
+                            ? "Você"
+                            : isEnemy
+                              ? (s.enemy?.name ?? "Inimigo")
+                              : reach
+                                ? `Mover para a casa ${x + 1}, ${y + 1}`
+                                : `Casa ${x + 1}, ${y + 1}`
+                        }
+                        onClick={() => setS(moveHero(s, x, y))}
+                      >
+                        {isHero ? "⚔️" : isEnemy ? (s.enemy?.emoji ?? "") : ""}
+                      </button>
+                    );
+                  }),
+                )}
+              </div>
+              <div className="cdv-arena-foot">
+                <span>
+                  Movimento grátis: <b>{s.moveLeft} casas</b> neste turno —
+                  clique numa casa destacada para andar.
+                </span>
+                <button
+                  className="cdv-btn cdv-small"
+                  disabled={s.extraMoveUsed || s.ap < 1}
+                  onClick={() => setS(extraMove(s))}
+                >
+                  Mover de novo — 1 PA
+                </button>
+              </div>
+            </div>
+
             <div className="cdv-playerbar">
               <div className="cdv-prow">
                 <div className="cdv-pstats">
@@ -1002,14 +1119,21 @@ function CaosDoVazio() {
                 </div>
                 <button
                   className={
-                    "cdv-ego-btn" + (s.ep >= egoCost(s) ? " cdv-ready" : "")
+                    "cdv-ego-btn" +
+                    (egoBlockReason(s) === "" ? " cdv-ready" : "")
                   }
-                  disabled={s.ep < egoCost(s)}
+                  disabled={egoBlockReason(s) !== ""}
+                  title={egoBlockReason(s) || undefined}
                   onClick={() => setS(useEgo(s))}
                 >
                   Ego Skill — {EGO_NAME} ({egoCost(s)} EP)
                 </button>
               </div>
+              {s.ep >= egoCost(s) && egoBlockReason(s) !== "" && (
+                <p className="cdv-note" style={{ margin: "6px 0 0" }}>
+                  Ego Skill {egoBlockReason(s)} — aproxime-se no grid.
+                </p>
+              )}
               <div className="cdv-controls">
                 <button
                   className="cdv-btn cdv-teal"
@@ -1044,11 +1168,14 @@ function CaosDoVazio() {
               {s.hand.map((id, idx) => {
                 const c = resolveCard(s, id);
                 if (!c) return null;
+                const blockReason = cardBlockReason(s, c);
+                const range = cardRange(c);
                 return (
                   <button
                     key={`${id}-${idx}`}
                     className={`cdv-card cdv-${c.type}`}
-                    disabled={c.cost > s.ap}
+                    disabled={blockReason !== ""}
+                    title={blockReason || undefined}
                     onClick={() => setS(playCard(s, idx))}
                   >
                     <span className="cdv-cost">{c.cost}</span>
@@ -1057,6 +1184,14 @@ function CaosDoVazio() {
                     <span className="cdv-cdesc">{c.desc}</span>
                     {c.exhaust && (
                       <span className="cdv-exh">Exila após usar</span>
+                    )}
+                    {range !== null && (
+                      <span className="cdv-range">
+                        Alcance: {range} casas
+                      </span>
+                    )}
+                    {blockReason && (
+                      <span className="cdv-blocked">{blockReason}</span>
                     )}
                     <span className="cdv-elem">Elemento: {c.elem}</span>
                   </button>
@@ -1221,6 +1356,27 @@ function CaosDoVazio() {
                 <b>afinidade</b> define os efeitos em 3 estágios — o 3º
                 é o <b>auge</b>. Cartas de debuff aplicam o efeito da
                 afinidade (1 PA = 1º estágio, 2 PA = 2º estágio).
+              </li>
+              <li>
+                <b>Arena (igual à do Platis):</b> a batalha acontece num
+                grid de <b>16×12</b> — você escolhe a arena antes da
+                corrida (clássica, Vulcânica, Aquática, Mágica, Domínio
+                de Jörmungandr e mais 15). Você começa à esquerda e o
+                inimigo à direita, a <b>7 casas</b> de distância.
+              </li>
+              <li>
+                <b>Movimento:</b> todo turno você anda até <b>3 casas de
+                graça</b> (clique numa casa destacada). Pode gastar{" "}
+                <b>1 PA</b> para andar mais 3 casas, 1 vez por turno. O
+                inimigo anda até <b>2 casas</b> em direção a você quando
+                está longe demais para atacar.
+              </li>
+              <li>
+                <b>Alcance:</b> a distância conta em casas. Cartas de{" "}
+                <b>ATK</b> alcançam <b>3 casas</b>, <b>debuff 5 casas</b>{" "}
+                e a <b>Ego Skill 6 casas</b>; buff, heal, defesa e
+                compra são em você mesmo e não precisam de alcance. Carta
+                fora de alcance não pode ser jogada — aproxime-se no grid.
               </li>
             </ul>
             <h3>Seu baralho inicial — 12 cartas</h3>

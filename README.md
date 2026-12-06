@@ -41,6 +41,39 @@ Devorador de Brasas.
 - Telas de vitória/derrota com reinício, registro da batalha e visualização
   do baralho e das pilhas (compra/descarte/exílio).
 
+## Arena do Platis
+
+A batalha acontece na **arena do RPG_platis_mid**: um grid de **16
+colunas × 12 linhas**, com o cenário escolhido antes da corrida. São as
+mesmas 20 arenas do Platis — Arena clássica, Arena clássica II, Arena
+destruída, Arena circular, Terra, Vulcânica, Aquática, Mágica, Física,
+Floresta, Ruínas, Santuário, Rosas, Sund, Domínio de Ammit, Domínio de
+Camazotz, Domínio de Jörmungandr, Domínio de Skoll e Hati, Domínio de
+Tsuchigumo e Domínio de Wendigo — com arte em gradiente CSS + emoji (as
+imagens `.jpg` do Platis são binárias e não podem ir no push por
+snapshot, mesmo motivo da arte das cartas). A arena escolhida vale para
+a corrida inteira, no modo clássico e no modo criado.
+
+- **Posições**: o herói começa à esquerda (coluna 5, linha 6) e o
+  inimigo à direita (coluna 12, linha 6) — **7 casas** de distância.
+- **Movimento**: todo turno o herói anda até **3 casas de graça**
+  (clique numa casa destacada ao redor). Pode gastar **1 PA** para
+  andar mais 3 casas, **1 vez por turno** (botão "Mover de novo — 1
+  PA"). Não dá para andar para cima da casa do inimigo.
+- **Alcance** (distância em casas, Manhattan): cartas de **ATK**
+  alcançam **3 casas**, **debuff 5 casas** e a **Ego Skill 6 casas**;
+  buff, heal, defesa e compra são em você mesmo e não precisam de
+  alcance. Carta fora de alcance não pode ser jogada (o botão mostra o
+  motivo, ex.: "fora de alcance — 5 casas"). A distância até o inimigo
+  aparece no topo do grid.
+- **Inimigo**: no turno dele, se o ataque dele estiver fora de alcance
+  (ele ataca a 3 casas), ele anda até **2 casas** em direção ao herói
+  antes de atacar; se mesmo assim ficar longe, não ataca nesse turno.
+  Quando está quebrado, ele perde o turno e não anda.
+- O resto continua igual: 3 PA por turno, compra de cartas,
+  Tenacidade/Quebra, fraqueza elemental, Epifania, Ego Skill e
+  recompensa por vitória.
+
 ## Entrada e criação de personagem
 
 A primeira tela é limpa, estilo login: só o título, uma frase curta e
@@ -150,7 +183,11 @@ baralho de 12) continua existindo.
 - `src/routes/index.tsx` — rota inicial, interface do jogo em React.
 - `src/lib/caos-do-vazio/data.ts` — cartas, inimigos, epifanias e constantes.
 - `src/lib/caos-do-vazio/engine.ts` — motor do jogo (estado puro, sem
-  React): turnos, Tenacidade/Quebra, fraqueza, Epifania, Ego, recompensa.
+  React): turnos, Tenacidade/Quebra, fraqueza, Epifania, Ego, recompensa,
+  posições no grid, movimento e alcance.
+- `src/lib/caos-do-vazio/arena.ts` — a arena do Platis: grid 16×12, as 20
+  arenas (gradiente + emoji), distância Manhattan, alcances e regras de
+  movimento.
 - `src/lib/caos-do-vazio/catalog.ts` — 25 raças, 43 classes, 8 afinidades,
   efeitos de afinidade, elemento por afinidade e bônus de raça/classe.
 - `src/lib/caos-do-vazio/characters.ts` — criação de personagem e de

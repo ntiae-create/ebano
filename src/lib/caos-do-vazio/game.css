@@ -325,3 +325,47 @@
   width: 20px; height: 20px; font-size: 14px; line-height: 1; font-weight: 900;
   margin-left: 6px; vertical-align: middle;
 }
+
+/* ---------- Arena do Platis (grid 16×12) ---------- */
+.cdv-arena {
+  margin-top: 12px; background: var(--cdv-panel); border: 1px solid var(--cdv-line);
+  border-radius: 14px; padding: 12px 14px; box-shadow: var(--cdv-shadow);
+}
+.cdv-arena-head {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between;
+  align-items: baseline; margin-bottom: 8px;
+}
+.cdv-arena-head b { font-family: "Cinzel", serif; font-size: 15px; }
+.cdv-arena-head span { font-size: 12.5px; color: var(--cdv-muted); font-weight: 600; }
+.cdv-arena-head span b { color: var(--cdv-ink); font-family: inherit; font-size: inherit; }
+.cdv-grid {
+  display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px;
+  border-radius: 10px; padding: 6px; overflow: hidden;
+}
+.cdv-cell {
+  aspect-ratio: 1; border: none; border-radius: 4px; padding: 0;
+  background: rgba(255, 255, 255, 0.12); color: #fff;
+  font-size: clamp(10px, 2.6vw, 18px); line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+.cdv-cell:disabled { cursor: default; }
+.cdv-cell.cdv-reach {
+  background: rgba(255, 209, 102, 0.55);
+  box-shadow: inset 0 0 0 2px #ffd166; cursor: pointer;
+}
+.cdv-cell.cdv-hero-cell {
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.cdv-cell.cdv-enemy-cell {
+  background: rgba(179, 53, 43, 0.75);
+  box-shadow: inset 0 0 0 2px #ff8a80;
+}
+.cdv-arena-foot {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  justify-content: space-between; margin-top: 10px;
+}
+.cdv-arena-foot span { font-size: 13px; color: var(--cdv-muted); font-weight: 600; }
+.cdv-arena-foot span b { color: var(--cdv-ink); }
+.cdv-card .cdv-range { font-size: 11.5px; font-weight: 800; color: var(--cdv-muted); }
+.cdv-card .cdv-blocked { font-size: 11.5px; font-weight: 800; color: var(--cdv-hp); }

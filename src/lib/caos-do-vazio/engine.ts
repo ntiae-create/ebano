@@ -40,6 +40,21 @@ import {
   customDeckId,
   type GameCharacter,
 } from "./characters";
+import {
+  ARENA_COLS,
+  ARENA_ROWS,
+  EGO_RANGE,
+  ENEMY_ATK_RANGE,
+  ENEMY_MOVE,
+  ENEMY_START,
+  FREE_MOVE,
+  HERO_START,
+  arenaById,
+  arenaDistance,
+  cardRange,
+  stepToward,
+  type ArenaPos,
+} from "./arena";
 
 export type Intent =
   | { kind: "atk"; dmg: number }
@@ -101,6 +116,16 @@ export interface RunState {
   startBonus: ClassBattleBonus;
   /** Bônus inicial de batalha da raça do personagem (0 no clássico). */
   raceBonus: ClassBattleBonus;
+  /** Id da arena escolhida para a corrida (lista do Platis). */
+  arenaId: string;
+  /** Posição do herói no grid 16×12 da arena. */
+  heroPos: ArenaPos;
+  /** Posição do inimigo no grid 16×12 da arena. */
+  enemyPos: ArenaPos;
+  /** Casas que o herói ainda pode andar de graça neste turno. */
+  moveLeft: number;
+  /** Se o movimento extra de 1 PA já foi usado neste turno. */
+  extraMoveUsed: boolean;
   /** Registro da batalha (texto puro, mais recente primeiro, máx. 6). */
   log: string[];
   over: boolean;
@@ -129,6 +154,62 @@ function noBonus(): ClassBattleBonus {
 
 export function egoCost(s: RunState): number {
   return s.buffs.ego > 0 ? EGO_COST_BUFFED : EGO_COST;
+}
+
+/** Distância em casas entre o herói e o inimigo no grid da arena. */
+export function heroDistance(s: RunState): number {
+  return arenaDistance(s.heroPos, s.enemyPos);
+}
+
+/** Por que uma carta não pode ser jogada agora ("" = pode jogar):
+ *  falta PA ou fora de alcance (ATK 3 casas, debuff 5 casas). */
+export function cardBlockReason(s: RunState, c: CardDef): string {
+  if (c.cost > s.ap) return `falta PA — custa ${c.cost}`;
+  const range = cardRange(c);
+  if (range !== null && s.enemy) {
+    const dist = heroDistance(s);
+    if (dist > range) return `fora de alcance — ${dist} casas (alcance ${range})`;
+  }
+  return "";
+}
+
+/** Por que a Ego Skill não pode ser usada agora ("" = pode usar):
+ *  falta EP ou fora de alcance (6 casas). */
+export function egoBlockReason(s: RunState): string {
+  if (s.ep < egoCost(s)) return `falta EP — precisa de ${egoCost(s)}`;
+  if (s.enemy && heroDistance(s) > EGO_RANGE) {
+    return `fora de alcance — ${heroDistance(s)} casas (alcance ${EGO_RANGE})`;
+  }
+  return "";
+}
+
+/** Move o herói para uma casa do grid: precisa estar dentro do grid,
+ *  vazia (não é a casa do inimigo) e ao alcance do movimento que ainda
+ *  resta neste turno. Cada casa andada gasta 1 do movimento grátis. */
+export function moveHero(s: RunState, x: number, y: number): RunState {
+  if (s.over || !s.enemy) return s;
+  const dist = arenaDistance(s.heroPos, { x, y });
+  if (dist === 0 || dist > s.moveLeft) return s;
+  if (x < 0 || x >= ARENA_COLS || y < 0 || y >= ARENA_ROWS) return s;
+  if (x === s.enemyPos.x && y === s.enemyPos.y) return s;
+  const d = clone(s);
+  d.heroPos = { x, y };
+  d.moveLeft -= dist;
+  pushLog(d, `Você se move ${dist} casa${dist > 1 ? "s" : ""} na arena.`);
+  return d;
+}
+
+/** Movimento extra do turno: gasta 1 PA e dá mais 3 casas de movimento.
+ *  Só 1 vez por turno. */
+export function extraMove(s: RunState): RunState {
+  if (s.over || !s.enemy) return s;
+  if (s.extraMoveUsed || s.ap < 1) return s;
+  const d = clone(s);
+  d.ap -= 1;
+  d.moveLeft = FREE_MOVE;
+  d.extraMoveUsed = true;
+  pushLog(d, "Você gasta 1 PA e ganha mais 3 casas de movimento.");
+  return d;
 }
 
 function clone(s: RunState): RunState {
@@ -190,6 +271,11 @@ export function initialState(): RunState {
     customCards: {},
     startBonus: noBonus(),
     raceBonus: noBonus(),
+    arenaId: "basic",
+    heroPos: { ...HERO_START },
+    enemyPos: { ...ENEMY_START },
+    moveLeft: FREE_MOVE,
+    extraMoveUsed: false,
     log: [],
     over: false,
     won: false,
@@ -259,6 +345,10 @@ function startTurn(d: RunState, first: boolean): void {
   d.apBonusNext = 0;
   // O escudo expira no começo do seu turno.
   d.block = 0;
+  // O movimento grátis renova a cada turno (3 casas; o extra de 1 PA
+  // também volta a ficar disponível).
+  d.moveLeft = FREE_MOVE;
+  d.extraMoveUsed = false;
   if (d.buffs.coracao > 0) gainEp(d, 6 * d.buffs.coracao);
   const drawN =
     d.drawPerTurn + (first ? d.buffs.fluxo + d.startBonus.draw + d.raceBonus.draw : 0);
@@ -279,9 +369,17 @@ function startBattle(d: RunState): void {
   d.turn = 0;
   d.epiphanyChoices = null;
   d.rewardChoices = null;
+  // Posições no grid da arena: herói à esquerda, inimigo à direita.
+  d.heroPos = { ...HERO_START };
+  d.enemyPos = { ...ENEMY_START };
+  d.moveLeft = FREE_MOVE;
+  d.extraMoveUsed = false;
   rollIntent(d);
   d.screen = "battle";
-  pushLog(d, `Um ${def.name} surge do Caos. Fraqueza: ${def.weak}.`);
+  pushLog(
+    d,
+    `Um ${def.name} surge do Caos na ${arenaById(d.arenaId).name}. Fraqueza: ${def.weak}.`,
+  );
   startTurn(d, true);
   // Bônus de classe no início da batalha — depois de começar o turno,
   // porque o escudo expira no começo do turno (startTurn zera o block).
@@ -304,9 +402,10 @@ function startBattle(d: RunState): void {
   }
 }
 
-/** Começa uma corrida nova do zero. */
-export function newRun(): RunState {
+/** Começa uma corrida nova do zero, na arena escolhida. */
+export function newRun(arenaId = "basic"): RunState {
   const s = initialState();
+  s.arenaId = arenaById(arenaId).id;
   s.deckAll = STARTER.slice();
   startBattle(s);
   return s;
@@ -314,9 +413,10 @@ export function newRun(): RunState {
 
 /** Começa uma corrida com um personagem criado: baralho de até 7 cartas
  *  (as que ele criou) e compra de 2 por turno. Exige ao menos 1 carta. */
-export function newCustomRun(char: GameCharacter): RunState | null {
+export function newCustomRun(char: GameCharacter, arenaId = "basic"): RunState | null {
   if (char.cards.length < 1) return null;
   const s = initialState();
+  s.arenaId = arenaById(arenaId).id;
   s.heroName = char.name;
   const race = raceById(char.raceId);
   const cls = classById(char.classId);
@@ -387,12 +487,13 @@ function damageEnemy(d: RunState, dmg: number, ten: number, sourceName: string):
   }
 }
 
-/** Joga a carta da mão na posição idx. */
+/** Joga a carta da mão na posição idx. Fora de alcance não joga. */
 export function playCard(s: RunState, idx: number): RunState {
   if (s.over || !s.enemy) return s;
   const id = s.hand[idx];
   const c: CardDef | undefined = resolveCard(s, id);
   if (!c || c.cost > s.ap) return s;
+  if (cardBlockReason(s, c) !== "") return s;
   const d = clone(s);
   const enemy = d.enemy;
   if (!enemy) return s;
@@ -484,16 +585,27 @@ export function endTurn(s: RunState): RunState {
     e.broken = false;
     e.ten = e.tenMax;
   } else if (e.intent.kind === "atk") {
-    const dmg = e.intent.dmg;
-    const absorbed = Math.min(d.block, dmg);
-    d.block -= absorbed;
-    const real = dmg - absorbed;
-    d.hp -= real;
-    if (real > 0) gainEp(d, 10);
-    pushLog(
-      d,
-      `${e.name} ataca por ${dmg}. Escudo absorve ${absorbed}; você sofre ${real} de dano.`,
-    );
+    // O inimigo anda até 2 casas em direção ao herói quando está fora
+    // do alcance do ataque dele (3 casas), e só ataca se chegar perto.
+    const dist = arenaDistance(d.enemyPos, d.heroPos);
+    if (dist > ENEMY_ATK_RANGE) {
+      d.enemyPos = stepToward(d.enemyPos, d.heroPos, ENEMY_MOVE);
+      pushLog(d, `${e.name} se aproxima na arena.`);
+    }
+    if (arenaDistance(d.enemyPos, d.heroPos) <= ENEMY_ATK_RANGE) {
+      const dmg = e.intent.dmg;
+      const absorbed = Math.min(d.block, dmg);
+      d.block -= absorbed;
+      const real = dmg - absorbed;
+      d.hp -= real;
+      if (real > 0) gainEp(d, 10);
+      pushLog(
+        d,
+        `${e.name} ataca por ${dmg}. Escudo absorve ${absorbed}; você sofre ${real} de dano.`,
+      );
+    } else {
+      pushLog(d, `${e.name} está longe demais para atacar.`);
+    }
   } else if (e.intent.kind === "guard") {
     e.ten = Math.min(e.tenMax + 10, e.ten + 8);
     pushLog(d, `${e.name} se protege e recupera 8 de Tenacidade.`);
@@ -512,9 +624,11 @@ export function endTurn(s: RunState): RunState {
   return d;
 }
 
-/** Libera a Ego Skill quando há EP suficiente. */
+/** Libera a Ego Skill quando há EP suficiente e o inimigo está no
+ *  alcance (6 casas). */
 export function useEgo(s: RunState): RunState {
   if (s.over || !s.enemy || s.ep < egoCost(s)) return s;
+  if (egoBlockReason(s) !== "") return s;
   const d = clone(s);
   d.ep -= egoCost(d);
   pushLog(d, `Ego Skill — ${EGO_NAME}!`);
